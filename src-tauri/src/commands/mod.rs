@@ -1,0 +1,119 @@
+//! The only functions the React UI can call. All are async, so they stay off the UI thread.
+use crate::{
+    assistant,
+    config::Settings,
+    database::Database,
+    platform::{self, ShortcutStatus},
+    security::{self, Provider},
+};
+use serde::Serialize;
+use std::sync::{Mutex, MutexGuard};
+use tauri::{AppHandle, State};
+
+pub struct AppState {
+    pub db: Mutex<Database>,
+    pub shortcut: Mutex<ShortcutStatus>,
+}
+
+#[derive(Serialize)]
+pub struct AppInfo {
+    version: &'static str,
+    os: &'static str,
+    session: &'static str,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> Result<MutexGuard<'_, T>, String> {
+    mutex
+        .lock()
+        .map_err(|_| "VOX hit an internal error. Please restart it.".to_string())
+}
+
+fn storage<E: std::fmt::Display>(error: E) -> String {
+    eprintln!("database: {error}");
+    "Could not access the VOX database.".into()
+}
+
+#[tauri::command]
+pub async fn app_info() -> AppInfo {
+    AppInfo {
+        version: env!("CARGO_PKG_VERSION"),
+        os: std::env::consts::OS,
+        session: platform::session(),
+    }
+}
+
+#[tauri::command]
+pub async fn get_settings(state: State<'_, AppState>) -> Result<Settings, String> {
+    lock(&state.db)?.load_settings().map_err(storage)
+}
+
+#[tauri::command]
+pub async fn save_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: Settings,
+) -> Result<ShortcutStatus, String> {
+    settings.validate()?;
+    let previous = lock(&state.db)?.load_settings().map_err(storage)?;
+    let status = assistant::apply_shortcut(&app, &settings.shortcut);
+    if status.method == "error" {
+        // Keep the old, working shortcut and save nothing.
+        assistant::apply_shortcut(&app, &previous.shortcut);
+        return Err(status.message);
+    }
+    lock(&state.db)?.save_settings(&settings).map_err(storage)?;
+    *lock(&state.shortcut)? = status.clone();
+    Ok(status)
+}
+
+#[tauri::command]
+pub async fn shortcut_status(state: State<'_, AppState>) -> Result<ShortcutStatus, String> {
+    Ok(lock(&state.shortcut)?.clone())
+}
+
+/// Changes a system setting, so it runs only when the user presses the button.
+#[tauri::command]
+pub async fn setup_gnome_shortcut(state: State<'_, AppState>) -> Result<ShortcutStatus, String> {
+    let accelerator = lock(&state.db)?.load_settings().map_err(storage)?.shortcut;
+    platform::install_gnome_shortcut(&accelerator)?;
+    let status = platform::gnome_status(&accelerator);
+    *lock(&state.shortcut)? = status.clone();
+    Ok(status)
+}
+
+#[tauri::command]
+pub async fn has_api_key(provider: Provider) -> Result<bool, String> {
+    security::has_key(provider)
+}
+
+#[tauri::command]
+pub async fn set_api_key(provider: Provider, key: String) -> Result<(), String> {
+    security::set_key(provider, &key)
+}
+
+#[tauri::command]
+pub async fn delete_api_key(provider: Provider) -> Result<(), String> {
+    security::delete_key(provider)
+}
+
+#[tauri::command]
+pub async fn clear_data(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<ShortcutStatus, String> {
+    lock(&state.db)?.clear().map_err(storage)?;
+    // Attempt every cleanup, then report the first failure.
+    let mut failures: Vec<String> = Provider::ALL
+        .iter()
+        .filter_map(|p| security::delete_key(*p).err())
+        .collect();
+    if platform::session() == "Wayland" {
+        failures.extend(platform::remove_gnome_shortcut().err());
+    }
+    let status = assistant::apply_shortcut(&app, &Settings::default().shortcut);
+    *lock(&state.shortcut)? = status.clone();
+    match failures.first() {
+        Some(e) => Err(format!("Settings and history were cleared, but: {e}")),
+        None => Ok(status),
+    }
+}

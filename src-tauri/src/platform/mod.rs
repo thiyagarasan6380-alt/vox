@@ -1,0 +1,45 @@
+//! Operating-system differences live behind this module.
+use serde::Serialize;
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::{
+    activate_command, gnome_status, install_gnome_shortcut, remove_gnome_shortcut, session,
+    shortcut_method,
+};
+
+#[cfg(target_os = "windows")]
+mod windows;
+#[cfg(target_os = "windows")]
+pub use windows::{
+    activate_command, gnome_status, install_gnome_shortcut, remove_gnome_shortcut, session,
+    shortcut_method,
+};
+
+#[allow(dead_code)] // Each platform only constructs the variants it needs.
+pub enum ShortcutMethod {
+    /// The app grabs the key itself (Windows, Linux X11).
+    Builtin,
+    /// GNOME on Wayland: a desktop keyboard shortcut runs `vox --activate`.
+    Gnome,
+    /// Other Wayland desktops: the user adds that command by hand.
+    Manual,
+}
+
+#[derive(Clone, Serialize)]
+pub struct ShortcutStatus {
+    pub method: &'static str,
+    pub message: String,
+    pub command: String,
+}
+
+impl ShortcutStatus {
+    pub fn new(method: &'static str, message: &str) -> Self {
+        Self {
+            method,
+            message: message.into(),
+            command: activate_command(),
+        }
+    }
+}

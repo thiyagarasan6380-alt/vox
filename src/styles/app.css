@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+:root { color-scheme: dark; }
+body { margin: 0; background: #0b0c0e; color: #e6e7e9; user-select: none; font-family: Inter, Ubuntu, "Segoe UI", sans-serif; }
+
+@layer components {
+  .card { @apply rounded-xl border border-white/10 bg-white/[0.03] p-4; }
+  .field { @apply mt-1 w-full rounded-lg border border-white/10 bg-[#141518] px-3 py-2 text-sm outline-none focus:border-white/30; }
+  .btn { @apply rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm transition hover:bg-white/10; }
+}
+
+.pulse { animation: pulse 0.9s ease-out 2; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 18px rgba(255,255,255,0.05); } }

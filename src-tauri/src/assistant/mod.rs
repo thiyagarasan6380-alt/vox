@@ -1,0 +1,63 @@
+//! Background lifecycle: showing, hiding, tray and activation shortcut.
+use crate::platform::{self, ShortcutMethod, ShortcutStatus};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::TrayIconBuilder,
+    AppHandle, Emitter, Manager,
+};
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
+
+/// Whether closing the window keeps VOX running (true only if the tray exists).
+pub struct Background(pub bool);
+
+pub fn show(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        // Failures here are cosmetic (for example a compositor refusing focus).
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        let _ = window.emit("vox://activated", ());
+    }
+}
+
+/// Registers the shortcut with the method that works on this desktop.
+pub fn apply_shortcut(app: &AppHandle, accelerator: &str) -> ShortcutStatus {
+    let manager = app.global_shortcut();
+    let _ = manager.unregister_all();
+    match platform::shortcut_method() {
+        ShortcutMethod::Builtin => match manager.register(accelerator) {
+            Ok(()) => ShortcutStatus::new("builtin", "Shortcut active."),
+            Err(e) => {
+                eprintln!("shortcut registration failed: {e}");
+                ShortcutStatus::new(
+                    "error",
+                    "Could not register it. Another app may be using it.",
+                )
+            }
+        },
+        ShortcutMethod::Gnome => platform::gnome_status(accelerator),
+        ShortcutMethod::Manual => ShortcutStatus::new(
+            "manual",
+            "On Wayland, add the command below to your desktop's keyboard shortcuts.",
+        ),
+    }
+}
+
+pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, "open", "Open VOX", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let mut tray = TrayIconBuilder::new()
+        .menu(&menu)
+        .tooltip("VOX")
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "open" => show(app),
+            "quit" => app.exit(0),
+            _ => {}
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}

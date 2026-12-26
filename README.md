@@ -1,0 +1,46 @@
+# VOX
+
+Desktop voice assistant (Tauri 2, Rust, React). This version is the foundation only: no voice or AI yet.
+See `ROADMAP.md`.
+
+## Ubuntu 24.04 setup
+
+```bash
+sudo apt update
+sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev \
+  librsvg2-dev libdbus-1-dev build-essential pkg-config curl
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+Also install Node.js 22 or newer.
+
+## Windows setup
+
+Install Microsoft C++ Build Tools ("Desktop development with C++"), WebView2 (already on most
+Windows 10/11 PCs), Rust from rustup.rs and Node.js 22 or newer.
+
+## Commands
+
+```bash
+npm ci                 # install dependencies
+npm run tauri dev      # run with live reload
+(cd src-tauri && cargo test)
+npm run tauri build    # installers in src-tauri/target/release/bundle/
+```
+
+## Shortcut on Ubuntu (Wayland)
+
+Open VOX, go to Settings and press **Set up Ubuntu shortcut**. It adds one GNOME custom shortcut
+that runs `vox --activate`. Set it up from the installed app, not a temporary dev build, or set it
+up again after moving the app. **Clear all data** removes it.
+
+## Uninstall
+
+Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppImage).
+
+## Architecture choices
+
+- One Rust core; OS differences stay in `src-tauri/src/platform/`.
+- The UI can call only the commands in `commands/`. There is no shell access from the UI.
+- API keys go to the OS credential store, never SQLite, and are never sent back to the UI.
+- The Ollama address is restricted to this computer.
