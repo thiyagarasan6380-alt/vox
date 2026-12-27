@@ -15,11 +15,12 @@ const RUNNABLE: [&str; 11] = [
 
 /// Everything VOX is able to ask for. Step 9 adds the code that carries these out.
 #[derive(Clone, Debug, PartialEq)]
-#[allow(dead_code)] // Most are first used in step 9.
+#[allow(dead_code)] // The file tools arrive in step 9b.
 pub enum Action {
     OpenApp(String),
     OpenUrl(String),
     ChangeVolume { up: bool },
+    Mute(bool),
     TakeScreenshot,
     LockScreen,
     CreateFolder(PathBuf),
@@ -42,8 +43,7 @@ impl Approved {
 
 #[derive(Debug)]
 pub enum Decision {
-    // Read by the tools in step 9.
-    Run(#[allow(dead_code)] Approved),
+    Run(Approved),
     /// Show `summary` to the user. Only their click may call `confirm(id)`.
     Ask {
         id: u64,
@@ -163,6 +163,7 @@ fn validate(action: &Action, folders: &[PathBuf]) -> Result<(), String> {
             }
         }
         Action::ChangeVolume { .. }
+        | Action::Mute(_)
         | Action::TakeScreenshot
         | Action::LockScreen
         | Action::Shutdown

@@ -1,11 +1,15 @@
 //! Background lifecycle: showing, hiding, tray and activation shortcut.
 use crate::{
     audio::{self, Event, Outcome, Recorder},
+    automation,
     commands::AppState,
     platform::{self, ShortcutMethod, ShortcutStatus},
+    security::permissions::{Decision, Gate},
     speech::{engine, model::ModelStore},
 };
-use std::time::Instant;
+pub mod intent;
+
+use std::{path::PathBuf, time::Instant};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
@@ -45,6 +49,8 @@ pub fn listen(app: &AppHandle) {
         .and_then(|db| db.load_settings().ok())
         .unwrap_or_default();
     let model = app.state::<ModelStore>().path(settings.whisper_model);
+    let folders = settings.approved_folders.clone();
+    let handle = app.clone();
     let language = settings.language.code();
     let finish = move |samples: Vec<f32>| {
         if !model.is_file() {
@@ -56,13 +62,14 @@ pub fn listen(app: &AppHandle) {
         let started = Instant::now();
         match engine::transcribe(&model, language, &samples) {
             Ok(text) if text.is_empty() => Outcome::message("No words were recognised. Try again."),
-            Ok(text) => Outcome {
-                message: format!(
-                    "Converted in {:.1} seconds.",
-                    started.elapsed().as_secs_f32()
-                ),
-                transcript: Some(text),
-            },
+            Ok(text) => {
+                let seconds = started.elapsed().as_secs_f32();
+                let result = command(&handle.state::<Gate>(), &text, &folders);
+                Outcome {
+                    message: format!("{result} (heard in {seconds:.1} s)"),
+                    transcript: Some(text),
+                }
+            }
             Err(message) => Outcome::message(message),
         }
     };
@@ -75,6 +82,23 @@ pub fn listen(app: &AppHandle) {
                 Event::Level(level) => events.emit("vox://level", level),
             };
         });
+}
+
+/// Runs what was said, if it is a known command, and reports the result.
+fn command(gate: &Gate, text: &str, folders: &[PathBuf]) -> String {
+    let Some(action) = intent::parse(text) else {
+        return "Not a command I know yet. Try \"open Firefox\" or \"volume up\".".into();
+    };
+    let result = match gate.request(automation::resolve(action), folders) {
+        Ok(Decision::Run(approved)) => automation::run(approved),
+        // None of the voice commands needs a confirmation yet.
+        Ok(Decision::Ask { id, .. }) => {
+            gate.cancel(id);
+            Err("That needs a confirmation, which voice commands cannot show yet.".into())
+        }
+        Err(message) => Err(message),
+    };
+    result.unwrap_or_else(|message| message)
 }
 
 /// Registers the shortcut with the method that works on this desktop.

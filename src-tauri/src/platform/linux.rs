@@ -1,5 +1,7 @@
 //! Linux adapter. `gsettings` is called with fixed argument lists, never through a shell.
 use super::{ShortcutMethod, ShortcutStatus};
+use crate::automation::App;
+use std::path::PathBuf;
 use std::{env, process::Command};
 
 const LIST_SCHEMA: &str = "org.gnome.settings-daemon.plugins.media-keys";
@@ -143,6 +145,135 @@ pub fn remove_gnome_shortcut() -> Result<(), String> {
         gsettings(&["reset-recursively", &entry_schema()])?;
     }
     Ok(())
+}
+
+/// Runs a fixed system program. Arguments are passed directly, never through a shell.
+fn tool(program: &str, args: &[&str]) -> bool {
+    std::process::Command::new(program)
+        .args(args)
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// Folders that hold `.desktop` files, the user's own first.
+fn application_dirs() -> Vec<PathBuf> {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let user = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".local/share"));
+    let system =
+        std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
+    let mut dirs = vec![user.clone(), user.join("flatpak/exports/share")];
+    dirs.extend(
+        system
+            .split(':')
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from),
+    );
+    dirs.push("/var/lib/flatpak/exports/share".into());
+    dirs.push("/var/lib/snapd/desktop".into());
+    dirs.into_iter().map(|d| d.join("applications")).collect()
+}
+
+/// The visible app name in a `.desktop` file, or `None` if menus would not show it.
+fn desktop_name(content: &str) -> Option<String> {
+    let mut lines = content.lines().map(str::trim);
+    lines.find(|l| *l == "[Desktop Entry]")?;
+    let (mut name, mut is_app) = (None, false);
+    for line in lines.take_while(|l| !l.starts_with('[')) {
+        match line.split_once('=') {
+            Some(("Name", value)) => name = Some(value.trim().to_string()),
+            Some(("Type", value)) => is_app = value.trim() == "Application",
+            Some(("NoDisplay" | "Hidden", value)) if value.trim() == "true" => return None,
+            _ => {}
+        }
+    }
+    name.filter(|_| is_app)
+}
+
+pub fn installed_apps() -> Vec<App> {
+    apps_in(&application_dirs())
+}
+
+fn apps_in(dirs: &[PathBuf]) -> Vec<App> {
+    let mut seen = std::collections::HashSet::new();
+    let mut apps = Vec::new();
+    for entry in dirs
+        .iter()
+        .filter_map(|d| std::fs::read_dir(d).ok())
+        .flatten()
+    {
+        let Ok(entry) = entry else { continue };
+        let target = entry.path();
+        // An earlier folder overrides a later one, even to hide an app.
+        if target.extension().is_none_or(|e| e != "desktop") || !seen.insert(entry.file_name()) {
+            continue;
+        }
+        if let Some(name) = std::fs::read_to_string(&target)
+            .ok()
+            .and_then(|c| desktop_name(&c))
+        {
+            apps.push(App { name, target });
+        }
+    }
+    apps
+}
+
+/// Starts a program without waiting for it, and collects it when it ends.
+fn start(program: &str, args: &[&std::ffi::OsStr]) -> Result<(), String> {
+    let mut child = std::process::Command::new(program)
+        .args(args)
+        .spawn()
+        .map_err(|e| {
+            eprintln!("{program}: {e}");
+            format!("Could not run {program}.")
+        })?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
+pub fn launch(app: &App) -> Result<(), String> {
+    start("gio", &["launch".as_ref(), app.target.as_os_str()])
+}
+
+pub fn open_url(url: &str) -> Result<(), String> {
+    start("xdg-open", &[url.as_ref()])
+}
+
+/// PipeWire's `wpctl` first, then `pactl` for PulseAudio systems.
+fn audio(wpctl: &[&str], pactl: &[&str]) -> Result<(), String> {
+    if tool("wpctl", wpctl) || tool("pactl", pactl) {
+        Ok(())
+    } else {
+        Err("Could not change the volume.".into())
+    }
+}
+
+pub fn change_volume(up: bool) -> Result<(), String> {
+    let step = if up { "5%+" } else { "5%-" };
+    let delta = if up { "+5%" } else { "-5%" };
+    audio(
+        &["set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", step],
+        &["set-sink-volume", "@DEFAULT_SINK@", delta],
+    )
+}
+
+pub fn mute(on: bool) -> Result<(), String> {
+    let value = if on { "1" } else { "0" };
+    audio(
+        &["set-mute", "@DEFAULT_AUDIO_SINK@", value],
+        &["set-sink-mute", "@DEFAULT_SINK@", value],
+    )
+}
+
+pub fn lock_screen() -> Result<(), String> {
+    if tool("loginctl", &["lock-session"]) {
+        Ok(())
+    } else {
+        Err("Could not lock the screen.".into())
+    }
 }
 
 #[cfg(test)]
