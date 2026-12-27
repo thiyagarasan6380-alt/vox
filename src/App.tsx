@@ -4,6 +4,7 @@ import { LayoutDashboard, Mic, Settings as SettingsIcon } from "lucide-react";
 import Assistant from "./pages/Assistant";
 import Dashboard from "./pages/Dashboard";
 import SettingsPage from "./pages/Settings";
+import { backend, ListeningStatus } from "./services/backend";
 
 const tabs = [
   { id: "assistant", label: "Assistant", icon: Mic },
@@ -13,15 +14,23 @@ const tabs = [
 
 export default function App() {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("assistant");
-  const [activations, setActivations] = useState(0);
+  const [status, setStatus] = useState<ListeningStatus>({ listening: false, message: "" });
+  const [level, setLevel] = useState(0);
 
-  // Rust emits this event when the shortcut, tray or `vox --activate` shows the window.
+  // Rust reports every change, including ones started by the shortcut.
   useEffect(() => {
-    const unlisten = listen("vox://activated", () => {
-      setActivations((n) => n + 1);
-      setTab("assistant");
-    });
-    return () => void unlisten.then((stop) => stop());
+    const stops = [
+      listen("vox://activated", () => setTab("assistant")),
+      listen<ListeningStatus>("vox://listening", (e) => {
+        setStatus(e.payload);
+        setLevel(0);
+        if (e.payload.listening) setTab("assistant");
+      }),
+      listen<number>("vox://level", (e) => setLevel(e.payload)),
+    ];
+    // Covers recording that began before the window finished loading.
+    backend.listeningStatus().then(setStatus).catch(console.error);
+    return () => stops.forEach((s) => void s.then((stop) => stop()));
   }, []);
 
   return (
@@ -43,7 +52,7 @@ export default function App() {
         </nav>
       </header>
       <main className="flex-1 overflow-y-auto p-5">
-        {tab === "assistant" && <Assistant activations={activations} />}
+        {tab === "assistant" && <Assistant status={status} level={level} />}
         {tab === "dashboard" && <Dashboard />}
         {tab === "settings" && <SettingsPage />}
       </main>

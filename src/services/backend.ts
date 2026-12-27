@@ -10,6 +10,17 @@ export interface Settings {
   ollamaUrl: string;
   ollamaModel: string;
   whisperModel: "tiny" | "base";
+  microphone: string | null;
+}
+
+export interface Microphone {
+  id: string;
+  name: string;
+}
+
+export interface ListeningStatus {
+  listening: boolean;
+  message: string;
 }
 
 export interface ShortcutStatus {
@@ -26,6 +37,10 @@ export interface AppInfo {
 
 export const backend = {
   appInfo: () => invoke<AppInfo>("app_info"),
+  listMicrophones: () => invoke<Microphone[]>("list_microphones"),
+  listeningStatus: () => invoke<ListeningStatus>("listening_status"),
+  startListening: () => invoke<void>("start_listening"),
+  stopListening: () => invoke<void>("stop_listening"),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<ShortcutStatus>("save_settings", { settings }),
   shortcutStatus: () => invoke<ShortcutStatus>("shortcut_status"),

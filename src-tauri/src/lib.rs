@@ -17,14 +17,18 @@ use tauri_plugin_global_shortcut::ShortcutState;
 pub fn run() {
     tauri::Builder::default()
         // Must be the first plugin. A second launch (`vox --activate`) is forwarded here.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            assistant::show(app)
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if args.iter().any(|a| a == "--activate") {
+                assistant::activate(app)
+            } else {
+                assistant::show(app)
+            }
         }))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
-                        assistant::show(app);
+                        assistant::activate(app);
                     }
                 })
                 .build(),
@@ -43,10 +47,16 @@ pub fn run() {
                 .map_err(|e| eprintln!("tray unavailable: {e}"))
                 .is_ok();
             app.manage(assistant::Background(has_tray));
+            app.manage(audio::Recorder::default());
+            if std::env::args().any(|a| a == "--activate") {
+                assistant::listen(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
+                // Never keep recording behind a closed window.
+                window.state::<audio::Recorder>().stop();
                 if window.state::<assistant::Background>().0 && window.hide().is_ok() {
                     api.prevent_close();
                 }
@@ -54,6 +64,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            commands::list_microphones,
+            commands::listening_status,
+            commands::start_listening,
+            commands::stop_listening,
             commands::get_settings,
             commands::save_settings,
             commands::shortcut_status,

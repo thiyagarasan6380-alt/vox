@@ -21,7 +21,7 @@ export default function Dashboard() {
     ["Shortcut", `${settings.shortcut}: ${shortcut.message}`],
     ["AI mode", `${settings.aiMode} (not connected yet)`],
     ["Local model", settings.ollamaModel],
-    ["Microphone", "Not built yet"],
+    ["Microphone", settings.microphone ? "Chosen in Settings" : "System default"],
     ["Recent conversations", "None"],
   ];
 

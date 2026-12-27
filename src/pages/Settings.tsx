@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { backend, Provider, Settings, ShortcutStatus } from "../services/backend";
+import { backend, Microphone, Provider, Settings, ShortcutStatus } from "../services/backend";
 
 export default function SettingsPage() {
   const [form, setForm] = useState<Settings>();
   const [shortcut, setShortcut] = useState<ShortcutStatus>();
   const [note, setNote] = useState("");
+  const [microphones, setMicrophones] = useState<Microphone[]>([]);
 
   const load = () =>
     Promise.all([backend.getSettings(), backend.shortcutStatus()]).then(([s, st]) => {
@@ -14,6 +15,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     load().catch((e) => setNote(String(e)));
+    backend.listMicrophones().then(setMicrophones).catch((e) => setNote(String(e)));
   }, []);
 
   /** Runs a backend action and shows its result or its readable error. */
@@ -47,6 +49,18 @@ export default function SettingsPage() {
         {shortcut && shortcut.method !== "builtin" && (
           <code className="block select-text break-all text-white/60">{shortcut.command}</code>
         )}
+        <label className="block">
+          Microphone
+          <select className="field" value={form.microphone ?? ""} onChange={(e) => set({ microphone: e.target.value || null })}>
+            <option value="">System default</option>
+            {form.microphone && !microphones.some((m) => m.id === form.microphone) && (
+              <option value={form.microphone}>Chosen microphone (not connected)</option>
+            )}
+            {microphones.map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
+          </select>
+        </label>
         <label className="block">
           AI mode
           <select className="field" value={form.aiMode} onChange={(e) => set({ aiMode: e.target.value as Settings["aiMode"] })}>

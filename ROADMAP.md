@@ -7,7 +7,7 @@
 | 3 | Rust-React communication | Done |
 | 4 | Settings, SQLite, secure key storage | Done |
 | 5 | Background mode and shortcut | Done; X11 tested, test on a real Wayland desktop |
-| 6 | Microphone capture | |
+| 6 | Microphone capture | Done; test with a real microphone |
 | 7 | Whisper speech recognition | |
 | 8 | Permission system and confirmations | |
 | 9 | App, file and system tools | |

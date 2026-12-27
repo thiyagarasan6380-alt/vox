@@ -1,5 +1,9 @@
 //! Background lifecycle: showing, hiding, tray and activation shortcut.
-use crate::platform::{self, ShortcutMethod, ShortcutStatus};
+use crate::{
+    audio::{Event, Recorder},
+    commands::AppState,
+    platform::{self, ShortcutMethod, ShortcutStatus},
+};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
@@ -18,6 +22,34 @@ pub fn show(app: &AppHandle) {
         let _ = window.set_focus();
         let _ = window.emit("vox://activated", ());
     }
+}
+
+/// The shortcut and `vox --activate`: the first press listens, the next one stops.
+pub fn activate(app: &AppHandle) {
+    if app.state::<Recorder>().is_listening() {
+        app.state::<Recorder>().stop();
+    } else {
+        show(app);
+        listen(app);
+    }
+}
+
+pub fn listen(app: &AppHandle) {
+    let device = app
+        .state::<AppState>()
+        .db
+        .lock()
+        .ok()
+        .and_then(|db| db.load_settings().ok())
+        .and_then(|settings| settings.microphone);
+    let events = app.clone();
+    app.state::<Recorder>().start(device, move |event| {
+        // A failed emit only means the window is closing.
+        let _ = match event {
+            Event::Status(status) => events.emit("vox://listening", status),
+            Event::Level(level) => events.emit("vox://level", level),
+        };
+    });
 }
 
 /// Registers the shortcut with the method that works on this desktop.

@@ -24,6 +24,8 @@ pub struct Settings {
     pub ollama_url: String,
     pub ollama_model: String,
     pub whisper_model: WhisperModel,
+    /// `None` means the system default.
+    pub microphone: Option<String>,
 }
 
 impl Default for Settings {
@@ -34,6 +36,7 @@ impl Default for Settings {
             ollama_url: "http://127.0.0.1:11434".into(),
             ollama_model: "qwen2.5:1.5b".into(),
             whisper_model: WhisperModel::Base,
+            microphone: None,
         }
     }
 }

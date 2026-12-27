@@ -1,6 +1,7 @@
 //! The only functions the React UI can call. All are async, so they stay off the UI thread.
 use crate::{
     assistant,
+    audio::{self, Microphone, Recorder, Status},
     config::Settings,
     database::Database,
     platform::{self, ShortcutStatus},
@@ -8,7 +9,7 @@ use crate::{
 };
 use serde::Serialize;
 use std::sync::{Mutex, MutexGuard};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 pub struct AppState {
     pub db: Mutex<Database>,
@@ -40,6 +41,28 @@ pub async fn app_info() -> AppInfo {
         os: std::env::consts::OS,
         session: platform::session(),
     }
+}
+
+#[tauri::command]
+pub async fn list_microphones() -> Result<Vec<Microphone>, String> {
+    audio::microphones()
+}
+
+#[tauri::command]
+pub async fn listening_status(recorder: State<'_, Recorder>) -> Result<Status, String> {
+    Ok(recorder.status())
+}
+
+#[tauri::command]
+pub async fn start_listening(app: AppHandle) -> Result<(), String> {
+    assistant::listen(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn stop_listening(recorder: State<'_, Recorder>) -> Result<(), String> {
+    recorder.stop();
+    Ok(())
 }
 
 #[tauri::command]
@@ -101,6 +124,7 @@ pub async fn clear_data(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<ShortcutStatus, String> {
+    app.state::<Recorder>().stop();
     lock(&state.db)?.clear().map_err(storage)?;
     // Attempt every cleanup, then report the first failure.
     let mut failures: Vec<String> = Provider::ALL
