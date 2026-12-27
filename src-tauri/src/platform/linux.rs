@@ -1,6 +1,7 @@
 //! Linux adapter. `gsettings` is called with fixed argument lists, never through a shell.
 use super::{ShortcutMethod, ShortcutStatus};
 use crate::automation::App;
+use gtk::{gdk, gio, gio::prelude::*, glib};
 use std::path::PathBuf;
 use std::{env, process::Command};
 
@@ -221,25 +222,41 @@ fn apps_in(dirs: &[PathBuf]) -> Vec<App> {
     apps
 }
 
-/// Starts a program without waiting for it, and collects it when it ends.
-fn start(program: &str, args: &[&std::ffi::OsStr]) -> Result<(), String> {
-    let mut child = std::process::Command::new(program)
-        .args(args)
-        .spawn()
+/// Runs `work` on the interface thread and waits for its result. Apps are started from
+/// inside VOX because a short-lived helper such as `gio launch` can exit before the request
+/// for a bus-activated app (Settings, for example) is delivered.
+fn on_main_thread(
+    work: impl FnOnce(Option<gdk::AppLaunchContext>) -> Result<(), glib::Error> + Send + 'static,
+) -> Result<(), String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    glib::MainContext::default().invoke(move || {
+        // The context lets the desktop give the new window focus.
+        let context = gtk::is_initialized_main_thread()
+            .then(gdk::Display::default)
+            .flatten()
+            .and_then(|d| d.app_launch_context());
+        let _ = tx.send(work(context).map_err(|e| e.to_string()));
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(5))
+        .map_err(|_| "Opening it took too long.".to_string())?
         .map_err(|e| {
-            eprintln!("{program}: {e}");
-            format!("Could not run {program}.")
-        })?;
-    std::thread::spawn(move || child.wait());
-    Ok(())
+            eprintln!("launch: {e}");
+            "The system could not open it.".into()
+        })
 }
 
 pub fn launch(app: &App) -> Result<(), String> {
-    start("gio", &["launch".as_ref(), app.target.as_os_str()])
+    let target = app.target.clone();
+    on_main_thread(move |context| {
+        gio_unix::DesktopAppInfo::from_filename(&target)
+            .ok_or_else(|| glib::Error::new(gio::IOErrorEnum::NotFound, "bad desktop entry"))?
+            .launch(&[], context.as_ref())
+    })
 }
 
 pub fn open_url(url: &str) -> Result<(), String> {
-    start("xdg-open", &[url.as_ref()])
+    let url = url.to_string();
+    on_main_thread(move |context| gio::AppInfo::launch_default_for_uri(&url, context.as_ref()))
 }
 
 /// PipeWire's `wpctl` first, then `pactl` for PulseAudio systems.

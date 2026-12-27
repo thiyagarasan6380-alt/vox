@@ -1,6 +1,6 @@
 [package]
 name = "vox"
-version = "0.4.1"
+version = "0.4.2"
 description = "VOX personal desktop voice assistant"
 authors = ["VOX"]
 edition = "2021"
@@ -27,6 +27,9 @@ cpal = "0.18"
 rusqlite = { version = "0.37", features = ["bundled"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# The same GTK that Tauri already uses, for starting apps.
+gtk = "0.19"
+gio-unix = "0.22"
 # PulseAudio works through PipeWire and gives readable microphone names.
 cpal = { version = "0.18", features = ["pulseaudio"] }
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }

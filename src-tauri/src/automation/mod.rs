@@ -141,6 +141,16 @@ mod tests {
         );
     }
 
+    // Watch the session bus while this runs: the request must reach it.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore]
+    fn opens_a_bus_activated_app() {
+        let app = find("bus test", platform::installed_apps()).unwrap();
+        platform::launch(&app).unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    }
+
     #[test]
     fn matches_spoken_names_to_apps() {
         assert_eq!(found("fire fox").as_deref(), Some("Firefox"));
