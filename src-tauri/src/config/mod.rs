@@ -1,5 +1,15 @@
 //! User settings and their validation. Secrets never belong here.
 use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+fn home() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(name).map(PathBuf::from)
+}
+
+fn default_folders() -> Vec<PathBuf> {
+    home().map_or_else(Vec::new, |h| vec![h.join("Documents"), h.join("Downloads")])
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -53,6 +63,8 @@ pub struct Settings {
     pub ollama_model: String,
     pub whisper_model: WhisperModel,
     pub language: Language,
+    /// The only places where VOX may create, open, move or delete files.
+    pub approved_folders: Vec<PathBuf>,
     /// `None` means the system default.
     pub microphone: Option<String>,
 }
@@ -66,6 +78,7 @@ impl Default for Settings {
             ollama_model: "qwen2.5:1.5b".into(),
             whisper_model: WhisperModel::Base,
             language: Language::En,
+            approved_folders: default_folders(),
             microphone: None,
         }
     }
@@ -85,6 +98,17 @@ impl Settings {
         });
         if !local {
             return Err("The Ollama address must be on this computer (localhost).".into());
+        }
+        // The whole disk or home folder would include keys and system settings.
+        let home = home();
+        let too_wide = |f: &Path| {
+            !f.is_absolute()
+                || f.components().any(|c| c == std::path::Component::ParentDir)
+                || f.parent().is_none()
+                || home.as_deref().is_some_and(|h| h.starts_with(f))
+        };
+        if self.approved_folders.iter().any(|f| too_wide(f)) {
+            return Err("Approved folders must be full paths to folders inside your home or elsewhere, not your whole home or disk.".into());
         }
         if self.ollama_model.trim().is_empty() {
             return Err("Enter a local model name.".into());
@@ -115,5 +139,11 @@ mod tests {
             |s| s.ollama_url = "http://localhost:1@example.com".into()
         ));
         assert!(bad(|s| s.ollama_model = " ".into()));
+        assert!(bad(|s| s.approved_folders = vec!["Documents".into()]));
+        assert!(bad(|s| {
+            let root = if cfg!(windows) { r"C:\" } else { "/" };
+            s.approved_folders = vec![root.into()];
+        }));
+        assert!(bad(|s| s.approved_folders = vec![home().unwrap()]));
     }
 }

@@ -1,11 +1,13 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
-import { backend, Microphone, ModelStatus, Provider, Settings, ShortcutStatus, SpeechModel } from "../services/backend";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { backend, Microphone, ModelStatus, Prompt, Provider, Settings, ShortcutStatus, SpeechModel } from "../services/backend";
 
 export default function SettingsPage() {
   const [form, setForm] = useState<Settings>();
   const [shortcut, setShortcut] = useState<ShortcutStatus>();
   const [note, setNote] = useState("");
+  const [prompt, setPrompt] = useState<Prompt>();
   const [microphones, setMicrophones] = useState<Microphone[]>([]);
 
   const load = () =>
@@ -97,8 +99,17 @@ export default function SettingsPage() {
             <option value="kn">Kannada</option>
           </select>
         </label>
+        <label className="block">
+          Folders VOX may use (one per line)
+          <textarea
+            className="field"
+            rows={3}
+            value={form.approvedFolders.join("\n")}
+            onChange={(e) => set({ approvedFolders: e.target.value.split("\n") })}
+          />
+        </label>
         <ModelDownload key={form.whisperModel} model={form.whisperModel} run={run} />
-        <button className="btn" onClick={() => run(async () => setShortcut(await backend.saveSettings(form)), "Settings saved.")}>
+        <button className="btn" onClick={() => run(async () => setShortcut(await backend.saveSettings({ ...form, approvedFolders: form.approvedFolders.map((f) => f.trim()).filter(Boolean) })), "Settings saved.")}>
           Save settings
         </button>
       </section>
@@ -111,16 +122,27 @@ export default function SettingsPage() {
 
       <button
         className="btn text-red-300"
-        onClick={() => {
-          if (confirm("Delete all VOX settings, history and API keys?"))
-            run(async () => {
-              await backend.clearData();
-              await load();
-            }, "All data cleared.");
-        }}
+        onClick={() => backend.requestClearData().then(setPrompt).catch((e) => setNote(String(e)))}
       >
         Clear all data
       </button>
+
+      {prompt && (
+        <ConfirmDialog
+          prompt={prompt}
+          onCancel={() => {
+            backend.cancelAction(prompt.id).catch(console.error);
+            setPrompt(undefined);
+          }}
+          onConfirm={() => {
+            setPrompt(undefined);
+            run(async () => {
+              await backend.confirmAction(prompt.id);
+              await load();
+            }, "All data cleared.");
+          }}
+        />
+      )}
     </div>
   );
 }

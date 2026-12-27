@@ -5,7 +5,11 @@ use crate::{
     config::{Settings, WhisperModel},
     database::Database,
     platform::{self, ShortcutStatus},
-    security::{self, Provider},
+    security::{
+        self,
+        permissions::{Action, Decision, Gate},
+        Provider,
+    },
     speech::model::{ModelStatus, ModelStore},
 };
 use serde::Serialize;
@@ -150,11 +154,44 @@ pub async fn delete_api_key(provider: Provider) -> Result<(), String> {
     security::delete_key(provider)
 }
 
+/// The reply to a request: either done, or a question for the user.
+#[derive(Serialize)]
+pub struct Prompt {
+    id: u64,
+    summary: String,
+}
+
 #[tauri::command]
-pub async fn clear_data(
+pub async fn request_clear_data(gate: State<'_, Gate>) -> Result<Prompt, String> {
+    match gate.request(Action::ClearData, &[])? {
+        Decision::Ask { id, summary } => Ok(Prompt { id, summary }),
+        // Refuse rather than run without a question, should the rules ever change.
+        Decision::Run(_) => Err("VOX will not clear data without asking.".into()),
+    }
+}
+
+/// Called only by the Confirm button. Speech and AI have no way to reach it.
+#[tauri::command]
+pub async fn confirm_action(
     app: AppHandle,
     state: State<'_, AppState>,
+    gate: State<'_, Gate>,
+    id: u64,
 ) -> Result<ShortcutStatus, String> {
+    let approved = gate.confirm(id)?;
+    match approved.action() {
+        Action::ClearData => clear_data(&app, &state),
+        _ => Err("VOX cannot carry out that action yet.".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn cancel_action(gate: State<'_, Gate>, id: u64) -> Result<(), String> {
+    gate.cancel(id);
+    Ok(())
+}
+
+fn clear_data(app: &AppHandle, state: &AppState) -> Result<ShortcutStatus, String> {
     app.state::<Recorder>().stop();
     app.state::<Recorder>().forget();
     lock(&state.db)?.clear().map_err(storage)?;
@@ -167,7 +204,7 @@ pub async fn clear_data(
     if platform::session() == "Wayland" {
         failures.extend(platform::remove_gnome_shortcut().err());
     }
-    let status = assistant::apply_shortcut(&app, &Settings::default().shortcut);
+    let status = assistant::apply_shortcut(app, &Settings::default().shortcut);
     *lock(&state.shortcut)? = status.clone();
     match failures.first() {
         Some(e) => Err(format!("Settings and history were cleared, but: {e}")),

@@ -48,6 +48,7 @@ pub fn run() {
                 .is_ok();
             app.manage(assistant::Background(has_tray));
             app.manage(audio::Recorder::default());
+            app.manage(security::permissions::Gate::default());
             app.manage(speech::model::ModelStore::new(dir.join("models")));
             if std::env::args().any(|a| a == "--activate") {
                 assistant::listen(app.handle());
@@ -79,7 +80,9 @@ pub fn run() {
             commands::has_api_key,
             commands::set_api_key,
             commands::delete_api_key,
-            commands::clear_data,
+            commands::request_clear_data,
+            commands::confirm_action,
+            commands::cancel_action,
         ])
         .run(tauri::generate_context!())
         .expect("VOX could not start");

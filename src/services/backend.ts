@@ -11,6 +11,7 @@ export interface Settings {
   ollamaModel: string;
   whisperModel: "tiny" | "base";
   microphone: string | null;
+  approvedFolders: string[];
   language: "auto" | "en" | "ta" | "hi" | "te" | "ml" | "kn";
 }
 
@@ -30,6 +31,11 @@ export type SpeechModel = Settings["whisperModel"];
 export interface ModelStatus {
   installed: boolean;
   downloading: boolean;
+}
+
+export interface Prompt {
+  id: number;
+  summary: string;
 }
 
 export interface ShortcutStatus {
@@ -60,5 +66,7 @@ export const backend = {
   hasApiKey: (provider: Provider) => invoke<boolean>("has_api_key", { provider }),
   setApiKey: (provider: Provider, key: string) => invoke<void>("set_api_key", { provider, key }),
   deleteApiKey: (provider: Provider) => invoke<void>("delete_api_key", { provider }),
-  clearData: () => invoke<ShortcutStatus>("clear_data"),
+  requestClearData: () => invoke<Prompt>("request_clear_data"),
+  confirmAction: (id: number) => invoke<ShortcutStatus>("confirm_action", { id }),
+  cancelAction: (id: number) => invoke<void>("cancel_action", { id }),
 };

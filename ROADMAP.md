@@ -9,7 +9,7 @@
 | 5 | Background mode and shortcut | Done; X11 tested, test on a real Wayland desktop |
 | 6 | Microphone capture | Done; test with a real microphone |
 | 7 | Whisper speech recognition | Done |
-| 8 | Permission system and confirmations | |
+| 8 | Permission system and confirmations | Done |
 | 9 | App, file and system tools | |
 | 10 | Ollama and natural-language commands | |
 | 11 | Gemini and OpenAI, provider modes | |

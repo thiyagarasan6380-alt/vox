@@ -1,4 +1,5 @@
-//! API keys live in the OS credential store and are never returned to the UI.
+//! Permissions for actions, and API keys (kept in the OS credential store, never returned to the UI).
+pub mod permissions;
 use keyring::{Entry, Error};
 use serde::Deserialize;
 
