@@ -23,6 +23,13 @@ export interface ListeningStatus {
   message: string;
 }
 
+export type SpeechModel = Settings["whisperModel"];
+
+export interface ModelStatus {
+  installed: boolean;
+  downloading: boolean;
+}
+
 export interface ShortcutStatus {
   method: "builtin" | "gnome" | "manual" | "error";
   message: string;
@@ -41,6 +48,9 @@ export const backend = {
   listeningStatus: () => invoke<ListeningStatus>("listening_status"),
   startListening: () => invoke<void>("start_listening"),
   stopListening: () => invoke<void>("stop_listening"),
+  speechModelStatus: (model: SpeechModel) => invoke<ModelStatus>("speech_model_status", { model }),
+  downloadSpeechModel: (model: SpeechModel) => invoke<void>("download_speech_model", { model }),
+  deleteSpeechModel: (model: SpeechModel) => invoke<void>("delete_speech_model", { model }),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<ShortcutStatus>("save_settings", { settings }),
   shortcutStatus: () => invoke<ShortcutStatus>("shortcut_status"),

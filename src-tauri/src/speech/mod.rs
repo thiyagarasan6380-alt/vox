@@ -1,1 +1,2 @@
-//! Not implemented. Step 7: Whisper.cpp recognition. Step 12: Piper speech.
+//! Speech models. Step 7: Whisper.cpp recognition (engine comes in 7b). Step 12: Piper speech.
+pub mod model;

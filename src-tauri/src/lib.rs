@@ -48,6 +48,7 @@ pub fn run() {
                 .is_ok();
             app.manage(assistant::Background(has_tray));
             app.manage(audio::Recorder::default());
+            app.manage(speech::model::ModelStore::new(dir.join("models")));
             if std::env::args().any(|a| a == "--activate") {
                 assistant::listen(app.handle());
             }
@@ -68,6 +69,9 @@ pub fn run() {
             commands::listening_status,
             commands::start_listening,
             commands::stop_listening,
+            commands::speech_model_status,
+            commands::download_speech_model,
+            commands::delete_speech_model,
             commands::get_settings,
             commands::save_settings,
             commands::shortcut_status,

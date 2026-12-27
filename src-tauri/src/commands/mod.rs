@@ -2,14 +2,15 @@
 use crate::{
     assistant,
     audio::{self, Microphone, Recorder, Status},
-    config::Settings,
+    config::{Settings, WhisperModel},
     database::Database,
     platform::{self, ShortcutStatus},
     security::{self, Provider},
+    speech::model::{ModelStatus, ModelStore},
 };
 use serde::Serialize;
 use std::sync::{Mutex, MutexGuard};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 pub struct AppState {
     pub db: Mutex<Database>,
@@ -63,6 +64,36 @@ pub async fn start_listening(app: AppHandle) -> Result<(), String> {
 pub async fn stop_listening(recorder: State<'_, Recorder>) -> Result<(), String> {
     recorder.stop();
     Ok(())
+}
+
+#[tauri::command]
+pub async fn speech_model_status(
+    models: State<'_, ModelStore>,
+    model: WhisperModel,
+) -> Result<ModelStatus, String> {
+    Ok(models.status(model))
+}
+
+#[tauri::command]
+pub async fn download_speech_model(
+    app: AppHandle,
+    models: State<'_, ModelStore>,
+    model: WhisperModel,
+) -> Result<(), String> {
+    models
+        .download(model, |percent| {
+            // A failed emit only means the window is closing.
+            let _ = app.emit("vox://download", percent);
+        })
+        .await
+}
+
+#[tauri::command]
+pub async fn delete_speech_model(
+    models: State<'_, ModelStore>,
+    model: WhisperModel,
+) -> Result<(), String> {
+    models.delete(model)
 }
 
 #[tauri::command]
@@ -131,6 +162,7 @@ pub async fn clear_data(
         .iter()
         .filter_map(|p| security::delete_key(*p).err())
         .collect();
+    failures.extend(app.state::<ModelStore>().delete_all().err());
     if platform::session() == "Wayland" {
         failures.extend(platform::remove_gnome_shortcut().err());
     }

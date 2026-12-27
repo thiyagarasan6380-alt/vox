@@ -1,5 +1,6 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
-import { backend, Microphone, Provider, Settings, ShortcutStatus } from "../services/backend";
+import { backend, Microphone, ModelStatus, Provider, Settings, ShortcutStatus, SpeechModel } from "../services/backend";
 
 export default function SettingsPage() {
   const [form, setForm] = useState<Settings>();
@@ -84,6 +85,7 @@ export default function SettingsPage() {
             <option value="base">base (more accurate)</option>
           </select>
         </label>
+        <ModelDownload key={form.whisperModel} model={form.whisperModel} run={run} />
         <button className="btn" onClick={() => run(async () => setShortcut(await backend.saveSettings(form)), "Settings saved.")}>
           Save settings
         </button>
@@ -108,6 +110,52 @@ export default function SettingsPage() {
         Clear all data
       </button>
     </div>
+  );
+}
+
+function ModelDownload({ model, run }: { model: SpeechModel; run: (a: () => Promise<unknown>, done: string) => void }) {
+  const [status, setStatus] = useState<ModelStatus>();
+  const [percent, setPercent] = useState(0);
+  const refresh = () => backend.speechModelStatus(model).then(setStatus);
+
+  useEffect(() => {
+    refresh().catch(console.error);
+    const stop = listen<number>("vox://download", (e) => {
+      setPercent(e.payload);
+      if (e.payload === 100) setTimeout(() => refresh().catch(console.error), 1500);
+    });
+    return () => void stop.then((s) => s());
+  }, []);
+
+  if (!status) return null;
+  const size = model === "tiny" ? "75 MB" : "142 MB";
+
+  if (status.downloading) return <p role="status">Downloading… {percent}%</p>;
+  return status.installed ? (
+    <div className="flex items-center gap-2">
+      <span className="text-white/60">Model downloaded.</span>
+      <button type="button" className="btn" onClick={() => run(async () => { await backend.deleteSpeechModel(model); await refresh(); }, "Speech model removed.")}>
+        Remove
+      </button>
+    </div>
+  ) : (
+    <button
+      type="button"
+      className="btn"
+      onClick={() =>
+        run(async () => {
+          setPercent(0);
+          setStatus({ installed: false, downloading: true });
+          try {
+            await backend.downloadSpeechModel(model);
+          } finally {
+            await refresh();
+          }
+        }, "Speech model ready.")
+      }
+    >
+      Download {model} model ({size})
+    </button>
   );
 }
 
