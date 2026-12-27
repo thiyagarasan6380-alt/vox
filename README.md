@@ -1,6 +1,6 @@
 # VOX
 
-Desktop voice assistant (Tauri 2, Rust, React). It records from the microphone; speech recognition and AI are not built yet.
+Desktop voice assistant (Tauri 2, Rust, React). It records from the microphone; turns speech into English text on your computer; commands and AI are not built yet.
 See `ROADMAP.md`.
 
 ## Ubuntu 24.04 setup
@@ -8,7 +8,7 @@ See `ROADMAP.md`.
 ```bash
 sudo apt update
 sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev \
-  librsvg2-dev libdbus-1-dev libasound2-dev build-essential pkg-config curl
+  librsvg2-dev libdbus-1-dev libasound2-dev cmake libclang-dev build-essential pkg-config curl
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 

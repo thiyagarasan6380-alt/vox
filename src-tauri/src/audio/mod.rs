@@ -73,8 +73,14 @@ impl Recorder {
         lock(&self.0).stop.is_some()
     }
 
-    /// Starts recording on its own thread. Problems are reported through `notify`.
-    pub fn start(&self, device_id: Option<String>, notify: impl Fn(Event) + Send + 'static) {
+    /// Starts recording on its own thread. `finish` turns the audio into the final message.
+    /// Problems are reported through `notify`.
+    pub fn start(
+        &self,
+        device_id: Option<String>,
+        finish: impl FnOnce(Vec<f32>) -> String + Send + 'static,
+        notify: impl Fn(Event) + Send + 'static,
+    ) {
         let (tx, rx) = mpsc::channel();
         {
             let mut inner = lock(&self.0);
@@ -85,14 +91,25 @@ impl Recorder {
         }
         let shared = self.0.clone();
         thread::spawn(move || {
-            let result = record(device_id.as_deref(), &rx, &notify, |status| {
+            let set_status = |status: Status| {
                 lock(&shared).status = status.clone();
                 notify(Event::Status(status));
-            });
+            };
+            let result = record(device_id.as_deref(), &rx, &notify, set_status);
             let status = Status {
                 listening: false,
                 message: match result {
-                    Ok(samples) => summary(&samples),
+                    Ok(samples) if is_silent(&samples) => {
+                        "No sound was heard. Check that the microphone is not muted.".into()
+                    }
+                    Ok(samples) => {
+                        // The slot stays taken, so a new recording cannot start meanwhile.
+                        set_status(Status {
+                            listening: false,
+                            message: "Turning speech into text…".into(),
+                        });
+                        finish(samples)
+                    }
                     Err(message) => message,
                 },
             };
@@ -252,14 +269,13 @@ fn resample(input: &[f32], from: u32, to: u32) -> Vec<f32> {
         .collect()
 }
 
-fn summary(samples: &[f32]) -> String {
+fn is_silent(samples: &[f32]) -> bool {
+    samples.iter().all(|s| s.abs() < 0.01)
+}
+
+pub fn summary(samples: &[f32]) -> String {
     let seconds = samples.len() as f32 / TARGET_RATE as f32;
-    let peak = samples.iter().fold(0.0f32, |p, s| p.max(s.abs()));
-    if peak < 0.01 {
-        "No sound was heard. Check that the microphone is not muted.".into()
-    } else {
-        format!("Recorded {seconds:.1} seconds.")
-    }
+    format!("Recorded {seconds:.1} seconds.")
 }
 
 #[cfg(test)]
@@ -280,7 +296,7 @@ mod tests {
     fn measures_loudness_and_silence() {
         assert_eq!(loudness(&[]), 0.0);
         assert_eq!(loudness(&[1.0; 10]), 1.0);
-        assert!(summary(&[0.0; 16_000]).starts_with("No sound"));
+        assert!(is_silent(&[0.0; 16_000]) && !is_silent(&[0.2; 100]));
         assert_eq!(summary(&[0.2; 32_000]), "Recorded 2.0 seconds.");
     }
 
@@ -291,15 +307,20 @@ mod tests {
         assert!(!microphones().unwrap().is_empty());
         let recorder = Recorder::default();
         let (tx, rx) = mpsc::channel();
-        recorder.start(None, move |event| {
-            if let Event::Status(status) = event {
-                tx.send(status).unwrap();
-            }
-        });
+        recorder.start(
+            None,
+            |samples| summary(&samples),
+            move |event| {
+                if let Event::Status(status) = event {
+                    tx.send(status).unwrap();
+                }
+            },
+        );
         let wait = Duration::from_secs(5);
         assert!(rx.recv_timeout(wait).unwrap().listening);
         thread::sleep(Duration::from_secs(1));
         recorder.stop();
+        rx.recv_timeout(wait).unwrap(); // "Turning speech into text"
         let done = rx.recv_timeout(wait).unwrap();
         println!("{}", done.message);
         assert!(!done.listening && !recorder.is_listening());

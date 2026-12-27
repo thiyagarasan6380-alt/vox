@@ -8,7 +8,7 @@
 | 4 | Settings, SQLite, secure key storage | Done |
 | 5 | Background mode and shortcut | Done; X11 tested, test on a real Wayland desktop |
 | 6 | Microphone capture | Done; test with a real microphone |
-| 7 | Whisper speech recognition | 7a model download done |
+| 7 | Whisper speech recognition | 7a model download, 7b engine done |
 | 8 | Permission system and confirmations | |
 | 9 | App, file and system tools | |
 | 10 | Ollama and natural-language commands | |

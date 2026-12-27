@@ -1,8 +1,9 @@
 //! Background lifecycle: showing, hiding, tray and activation shortcut.
 use crate::{
-    audio::{Event, Recorder},
+    audio::{self, Event, Recorder},
     commands::AppState,
     platform::{self, ShortcutMethod, ShortcutStatus},
+    speech::{engine, model::ModelStore},
 };
 use tauri::{
     menu::{Menu, MenuItem},
@@ -35,21 +36,34 @@ pub fn activate(app: &AppHandle) {
 }
 
 pub fn listen(app: &AppHandle) {
-    let device = app
+    let settings = app
         .state::<AppState>()
         .db
         .lock()
         .ok()
         .and_then(|db| db.load_settings().ok())
-        .and_then(|settings| settings.microphone);
+        .unwrap_or_default();
+    let model = app.state::<ModelStore>().path(settings.whisper_model);
+    let finish = move |samples: Vec<f32>| {
+        if !model.is_file() {
+            let recorded = audio::summary(&samples);
+            return format!("{recorded} Download the speech model in Settings to get text.");
+        }
+        match engine::transcribe(&model, &samples) {
+            Ok(text) if text.is_empty() => "No words were recognised. Try again.".into(),
+            Ok(text) => format!("You said: {text}"),
+            Err(message) => message,
+        }
+    };
     let events = app.clone();
-    app.state::<Recorder>().start(device, move |event| {
-        // A failed emit only means the window is closing.
-        let _ = match event {
-            Event::Status(status) => events.emit("vox://listening", status),
-            Event::Level(level) => events.emit("vox://level", level),
-        };
-    });
+    app.state::<Recorder>()
+        .start(settings.microphone, finish, move |event| {
+            // A failed emit only means the window is closing.
+            let _ = match event {
+                Event::Status(status) => events.emit("vox://listening", status),
+                Event::Level(level) => events.emit("vox://level", level),
+            };
+        });
 }
 
 /// Registers the shortcut with the method that works on this desktop.

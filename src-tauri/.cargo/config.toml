@@ -1,0 +1,8 @@
+# How whisper.cpp is compiled. Never tune for the build machine's own processor: the app
+# would crash on an older one. AVX2 covers Intel 4th generation and newer.
+[env]
+GGML_NATIVE = "OFF"
+GGML_AVX = "ON"
+GGML_AVX2 = "ON"
+GGML_FMA = "ON"
+GGML_F16C = "ON"

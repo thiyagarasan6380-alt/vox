@@ -14,7 +14,7 @@ export default function Assistant({ status, level }: { status: ListeningStatus; 
       >
         {status.listening ? <Square size={44} strokeWidth={1.4} /> : <Mic size={44} strokeWidth={1.4} />}
       </button>
-      <div role="status">
+      <div role="status" className="select-text">
         <p className="text-lg">{status.listening ? "Listening" : "Ready"}</p>
         <p className="mt-1 text-sm text-white/50">
           {status.listening
@@ -22,7 +22,7 @@ export default function Assistant({ status, level }: { status: ListeningStatus; 
             : status.message || "Press the microphone or the shortcut to record."}
         </p>
       </div>
-      <p className="text-xs text-white/30">Speech to text comes in step 7. Audio is not saved.</p>
+      <p className="text-xs text-white/30">Speech is processed on this computer. Audio is not saved.</p>
     </div>
   );
 }
