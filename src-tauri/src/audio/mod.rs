@@ -28,6 +28,23 @@ pub struct Microphone {
 pub struct Status {
     pub listening: bool,
     pub message: String,
+    /// The words from the last recording. Kept in memory only.
+    pub transcript: Option<String>,
+}
+
+/// What became of a recording: a line for the user and, if any were found, the words.
+pub struct Outcome {
+    pub message: String,
+    pub transcript: Option<String>,
+}
+
+impl Outcome {
+    pub fn message(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            transcript: None,
+        }
+    }
 }
 
 pub enum Event {
@@ -78,7 +95,7 @@ impl Recorder {
     pub fn start(
         &self,
         device_id: Option<String>,
-        finish: impl FnOnce(Vec<f32>) -> String + Send + 'static,
+        finish: impl FnOnce(Vec<f32>) -> Outcome + Send + 'static,
         notify: impl Fn(Event) + Send + 'static,
     ) {
         let (tx, rx) = mpsc::channel();
@@ -96,22 +113,24 @@ impl Recorder {
                 notify(Event::Status(status));
             };
             let result = record(device_id.as_deref(), &rx, &notify, set_status);
+            let outcome = match result {
+                Ok(samples) if is_silent(&samples) => {
+                    Outcome::message("No sound was heard. Check that the microphone is not muted.")
+                }
+                Ok(samples) => {
+                    // The slot stays taken, so a new recording cannot start meanwhile.
+                    set_status(Status {
+                        message: "Turning speech into text…".into(),
+                        ..Status::default()
+                    });
+                    finish(samples)
+                }
+                Err(message) => Outcome::message(message),
+            };
             let status = Status {
                 listening: false,
-                message: match result {
-                    Ok(samples) if is_silent(&samples) => {
-                        "No sound was heard. Check that the microphone is not muted.".into()
-                    }
-                    Ok(samples) => {
-                        // The slot stays taken, so a new recording cannot start meanwhile.
-                        set_status(Status {
-                            listening: false,
-                            message: "Turning speech into text…".into(),
-                        });
-                        finish(samples)
-                    }
-                    Err(message) => message,
-                },
+                message: outcome.message,
+                transcript: outcome.transcript,
             };
             {
                 let mut inner = lock(&shared);
@@ -120,6 +139,11 @@ impl Recorder {
             }
             notify(Event::Status(status));
         });
+    }
+
+    /// Forgets the last message and transcript.
+    pub fn forget(&self) {
+        lock(&self.0).status = Status::default();
     }
 
     pub fn stop(&self) {
@@ -213,6 +237,7 @@ fn record(
     set_status(Status {
         listening: true,
         message: "Listening".into(),
+        transcript: None,
     });
 
     let started = Instant::now();
@@ -309,7 +334,7 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         recorder.start(
             None,
-            |samples| summary(&samples),
+            |samples| Outcome::message(summary(&samples)),
             move |event| {
                 if let Event::Status(status) = event {
                     tx.send(status).unwrap();

@@ -7,8 +7,8 @@ const SAMPLE_RATE: usize = 16_000;
 /// Whisper ignores audio shorter than one second, so short commands are padded with silence.
 const MIN_SAMPLES: usize = SAMPLE_RATE * 5 / 4;
 
-/// Turns 16 kHz mono audio into English text. Returns an empty string if no words were found.
-pub fn transcribe(model: &Path, audio: &[f32]) -> Result<String, String> {
+/// Turns 16 kHz mono audio into text. Returns an empty string if no words were found.
+pub fn transcribe(model: &Path, language: &str, audio: &[f32]) -> Result<String, String> {
     whisper_rs::install_logging_hooks(); // Keeps the engine's debug output off the terminal.
     let context = WhisperContext::new_with_params(model, WhisperContextParameters::default())
         .map_err(|e| failed("load", e))?;
@@ -17,7 +17,7 @@ pub fn transcribe(model: &Path, audio: &[f32]) -> Result<String, String> {
     let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     params.set_n_threads((cores / 2).clamp(1, 4) as i32);
-    params.set_language(Some("en"));
+    params.set_language(Some(language));
     params.set_no_context(true);
     params.set_suppress_blank(true);
     params.set_suppress_nst(true);
@@ -80,7 +80,7 @@ mod tests {
     fn reports_a_bad_model_instead_of_crashing() {
         let path = std::env::temp_dir().join(format!("vox-bad-{}.bin", std::process::id()));
         std::fs::write(&path, b"not a model").unwrap();
-        assert!(transcribe(&path, &[0.0; 100]).is_err());
+        assert!(transcribe(&path, "en", &[0.0; 100]).is_err());
         std::fs::remove_file(path).unwrap();
     }
 
@@ -96,7 +96,7 @@ mod tests {
             .collect();
         let model = std::env::var("VOX_MODEL").unwrap();
         let started = std::time::Instant::now();
-        let text = transcribe(Path::new(&model), &audio).unwrap();
+        let text = transcribe(Path::new(&model), "en", &audio).unwrap();
         println!("{:?}: {text}", started.elapsed());
     }
 }

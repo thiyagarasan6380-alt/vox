@@ -14,7 +14,7 @@ const tabs = [
 
 export default function App() {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("assistant");
-  const [status, setStatus] = useState<ListeningStatus>({ listening: false, message: "" });
+  const [status, setStatus] = useState<ListeningStatus>({ listening: false, message: "", transcript: null });
   const [level, setLevel] = useState(0);
 
   // Rust reports every change, including ones started by the shortcut.

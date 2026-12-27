@@ -1,7 +1,12 @@
-import { Mic, Square } from "lucide-react";
+import { Copy, Mic, Square } from "lucide-react";
+import { useEffect, useState } from "react";
 import { backend, ListeningStatus } from "../services/backend";
 
 export default function Assistant({ status, level }: { status: ListeningStatus; level: number }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [status.transcript]);
+  const copy = (text: string) =>
+    navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(console.error);
   const toggle = () => (status.listening ? backend.stopListening() : backend.startListening());
 
   return (
@@ -14,7 +19,7 @@ export default function Assistant({ status, level }: { status: ListeningStatus; 
       >
         {status.listening ? <Square size={44} strokeWidth={1.4} /> : <Mic size={44} strokeWidth={1.4} />}
       </button>
-      <div role="status" className="select-text">
+      <div role="status">
         <p className="text-lg">{status.listening ? "Listening" : "Ready"}</p>
         <p className="mt-1 text-sm text-white/50">
           {status.listening
@@ -22,6 +27,16 @@ export default function Assistant({ status, level }: { status: ListeningStatus; 
             : status.message || "Press the microphone or the shortcut to record."}
         </p>
       </div>
+      {status.transcript && (
+        <section aria-label="Transcript" className="card w-full text-left">
+          <p className="mb-2 text-xs text-white/40">You said</p>
+          <p className="max-h-32 select-text overflow-y-auto break-words text-base">{status.transcript}</p>
+          <button type="button" className="btn mt-3 inline-flex items-center gap-2 text-sm" onClick={() => copy(status.transcript ?? "")}>
+            <Copy size={14} />
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </section>
+      )}
       <p className="text-xs text-white/30">Speech is processed on this computer. Audio is not saved.</p>
     </div>
   );

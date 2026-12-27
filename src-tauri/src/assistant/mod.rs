@@ -1,10 +1,11 @@
 //! Background lifecycle: showing, hiding, tray and activation shortcut.
 use crate::{
-    audio::{self, Event, Recorder},
+    audio::{self, Event, Outcome, Recorder},
     commands::AppState,
     platform::{self, ShortcutMethod, ShortcutStatus},
     speech::{engine, model::ModelStore},
 };
+use std::time::Instant;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
@@ -44,15 +45,25 @@ pub fn listen(app: &AppHandle) {
         .and_then(|db| db.load_settings().ok())
         .unwrap_or_default();
     let model = app.state::<ModelStore>().path(settings.whisper_model);
+    let language = settings.language.code();
     let finish = move |samples: Vec<f32>| {
         if !model.is_file() {
             let recorded = audio::summary(&samples);
-            return format!("{recorded} Download the speech model in Settings to get text.");
+            return Outcome::message(format!(
+                "{recorded} Download the speech model in Settings to get text."
+            ));
         }
-        match engine::transcribe(&model, &samples) {
-            Ok(text) if text.is_empty() => "No words were recognised. Try again.".into(),
-            Ok(text) => format!("You said: {text}"),
-            Err(message) => message,
+        let started = Instant::now();
+        match engine::transcribe(&model, language, &samples) {
+            Ok(text) if text.is_empty() => Outcome::message("No words were recognised. Try again."),
+            Ok(text) => Outcome {
+                message: format!(
+                    "Converted in {:.1} seconds.",
+                    started.elapsed().as_secs_f32()
+                ),
+                transcript: Some(text),
+            },
+            Err(message) => Outcome::message(message),
         }
     };
     let events = app.clone();

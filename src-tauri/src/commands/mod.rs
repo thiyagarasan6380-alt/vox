@@ -156,6 +156,7 @@ pub async fn clear_data(
     state: State<'_, AppState>,
 ) -> Result<ShortcutStatus, String> {
     app.state::<Recorder>().stop();
+    app.state::<Recorder>().forget();
     lock(&state.db)?.clear().map_err(storage)?;
     // Attempt every cleanup, then report the first failure.
     let mut failures: Vec<String> = Provider::ALL

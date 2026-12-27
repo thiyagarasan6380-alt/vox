@@ -11,6 +11,7 @@ export interface Settings {
   ollamaModel: string;
   whisperModel: "tiny" | "base";
   microphone: string | null;
+  language: "auto" | "en" | "ta" | "hi" | "te" | "ml" | "kn";
 }
 
 export interface Microphone {
@@ -21,6 +22,7 @@ export interface Microphone {
 export interface ListeningStatus {
   listening: boolean;
   message: string;
+  transcript: string | null;
 }
 
 export type SpeechModel = Settings["whisperModel"];

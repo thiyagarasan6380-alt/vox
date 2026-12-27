@@ -16,6 +16,34 @@ pub enum WhisperModel {
     Base,
 }
 
+/// The language being spoken. `Auto` lets Whisper detect it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    Auto,
+    En,
+    Ta,
+    Hi,
+    Te,
+    Ml,
+    Kn,
+}
+
+impl Language {
+    /// The code whisper.cpp understands.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::En => "en",
+            Self::Ta => "ta",
+            Self::Hi => "hi",
+            Self::Te => "te",
+            Self::Ml => "ml",
+            Self::Kn => "kn",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -24,6 +52,7 @@ pub struct Settings {
     pub ollama_url: String,
     pub ollama_model: String,
     pub whisper_model: WhisperModel,
+    pub language: Language,
     /// `None` means the system default.
     pub microphone: Option<String>,
 }
@@ -36,6 +65,7 @@ impl Default for Settings {
             ollama_url: "http://127.0.0.1:11434".into(),
             ollama_model: "qwen2.5:1.5b".into(),
             whisper_model: WhisperModel::Base,
+            language: Language::En,
             microphone: None,
         }
     }

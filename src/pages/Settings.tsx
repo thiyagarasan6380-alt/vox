@@ -85,6 +85,18 @@ export default function SettingsPage() {
             <option value="base">base (more accurate)</option>
           </select>
         </label>
+        <label className="block">
+          Spoken language
+          <select className="field" value={form.language} onChange={(e) => set({ language: e.target.value as Settings["language"] })}>
+            <option value="en">English</option>
+            <option value="auto">Detect automatically</option>
+            <option value="ta">Tamil</option>
+            <option value="hi">Hindi</option>
+            <option value="te">Telugu</option>
+            <option value="ml">Malayalam</option>
+            <option value="kn">Kannada</option>
+          </select>
+        </label>
         <ModelDownload key={form.whisperModel} model={form.whisperModel} run={run} />
         <button className="btn" onClick={() => run(async () => setShortcut(await backend.saveSettings(form)), "Settings saved.")}>
           Save settings

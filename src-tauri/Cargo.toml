@@ -1,6 +1,6 @@
 [package]
 name = "vox"
-version = "0.2.2"
+version = "0.3.0"
 description = "VOX personal desktop voice assistant"
 authors = ["VOX"]
 edition = "2021"
