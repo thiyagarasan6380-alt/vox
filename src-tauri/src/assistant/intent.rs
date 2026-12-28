@@ -126,6 +126,19 @@ pub fn parse_file(text: &str) -> Option<FileRequest> {
     }
 }
 
+/// Requests Ubuntu does not allow, so the user gets a reason instead of "unknown command".
+pub fn unsupported(text: &str) -> Option<&'static str> {
+    let (words, _) = normalize(text);
+    let about_windows = words
+        .last()
+        .is_some_and(|w| w == "window" || w == "windows")
+        && [
+            "minimize", "minimise", "maximize", "maximise", "close", "switch",
+        ]
+        .contains(&words[0].as_str());
+    about_windows.then_some("VOX cannot control other apps' windows. Ubuntu's Wayland blocks it.")
+}
+
 /// Returns `None` when the words are not one of the known commands.
 pub fn parse(text: &str) -> Option<Action> {
     let (lower, spoken) = normalize(text);
@@ -156,6 +169,12 @@ pub fn parse(text: &str) -> Option<Action> {
                 _ => None,
             }
         }
+        ["screenshot"]
+        | ["take", "screenshot"]
+        | ["take", "a", "screenshot"]
+        | ["take", "a", "screen", "shot"]
+        | ["capture", "screen"]
+        | ["capture", "the" | "my", "screen"] => Some(Action::TakeScreenshot),
         ["search", "youtube", "for", ..] => after(3).map(|q| search(YOUTUBE, &q)),
         ["search", "google", "for", ..] => after(3).map(|q| search(GOOGLE, &q)),
         ["search", "for", ..] => after(2).map(|q| search(GOOGLE, &q)),
@@ -299,6 +318,17 @@ mod tests {
         ] {
             assert_eq!(parse_file(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn understands_screenshots_and_explains_window_limits() {
+        for text in ["Take a screenshot.", "Screenshot", "Capture the screen"] {
+            assert_eq!(parse(text), Some(Action::TakeScreenshot), "{text}");
+        }
+        assert_eq!(parse("I took a screenshot"), None);
+        assert!(unsupported("Minimize the window.").is_some());
+        assert!(unsupported("Close this window").is_some());
+        assert!(unsupported("open firefox").is_none() && unsupported("").is_none());
     }
 
     #[test]

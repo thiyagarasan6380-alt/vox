@@ -264,6 +264,32 @@ pub fn open_file(path: &std::path::Path) -> Result<(), String> {
     open_url(&uri)
 }
 
+/// Asks the desktop portal to open the system's screenshot tool. The user picks the area,
+/// and the desktop saves the picture. VOX never sees the screen.
+pub fn take_screenshot() -> Result<(), String> {
+    let failed = |e: glib::Error| {
+        eprintln!("screenshot: {e}");
+        "The screenshot tool could not be opened. Press Print Screen instead.".to_string()
+    };
+    let bus = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).map_err(failed)?;
+    let options = glib::VariantDict::new(None);
+    options.insert("interactive", true);
+    let parameters = glib::Variant::tuple_from_iter(["".to_variant(), options.end()]);
+    bus.call_sync(
+        Some("org.freedesktop.portal.Desktop"),
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.Screenshot",
+        "Screenshot",
+        Some(&parameters),
+        None,
+        gio::DBusCallFlags::NONE,
+        5000,
+        gio::Cancellable::NONE,
+    )
+    .map_err(failed)?;
+    Ok(())
+}
+
 /// PipeWire's `wpctl` first, then `pactl` for PulseAudio systems.
 fn audio(wpctl: &[&str], pactl: &[&str]) -> Result<(), String> {
     if tool("wpctl", wpctl) || tool("pactl", pactl) {

@@ -59,6 +59,10 @@ pub fn run(approved: Approved) -> Result<String, String> {
             platform::mute(*on)?;
             Ok(if *on { "Muted." } else { "Unmuted." }.into())
         }
+        Action::TakeScreenshot => {
+            platform::take_screenshot()?;
+            Ok("Choose what to capture in the screenshot tool.".into())
+        }
         Action::LockScreen => {
             platform::lock_screen()?;
             Ok("Locking the screen.".into())

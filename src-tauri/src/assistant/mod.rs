@@ -4,12 +4,15 @@ use crate::{
     automation::{self, files},
     commands::AppState,
     platform::{self, ShortcutMethod, ShortcutStatus},
-    security::permissions::{Decision, Gate, Prompt},
+    security::permissions::{Action, Decision, Gate, Prompt},
     speech::{engine, model::ModelStore},
 };
 pub mod intent;
 
-use std::{path::PathBuf, time::Instant};
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
@@ -64,6 +67,9 @@ pub fn listen(app: &AppHandle) {
             Ok(text) if text.is_empty() => Outcome::message("No words were recognised. Try again."),
             Ok(text) => {
                 let seconds = started.elapsed().as_secs_f32();
+                if intent::parse(&text) == Some(Action::TakeScreenshot) {
+                    hide_for_capture(&handle);
+                }
                 let (result, confirm) = command(&handle.state::<Gate>(), &text, &folders);
                 Outcome {
                     message: format!("{result} (heard in {seconds:.1} s)"),
@@ -85,6 +91,14 @@ pub fn listen(app: &AppHandle) {
         });
 }
 
+/// Keeps VOX itself out of the screenshot. The shortcut brings it back.
+fn hide_for_capture(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
+        std::thread::sleep(Duration::from_millis(400));
+    }
+}
+
 /// Runs what was said, if it is a known command. Returns a report, and a question if the
 /// action needs the user's click first.
 fn command(gate: &Gate, text: &str, folders: &[PathBuf]) -> (String, Option<Prompt>) {
@@ -93,7 +107,9 @@ fn command(gate: &Gate, text: &str, folders: &[PathBuf]) -> (String, Option<Prom
     } else if let Some(action) = intent::parse(text) {
         Ok(files::Plan::Act(automation::resolve(action)))
     } else {
-        Err("Not a command I know yet. Try \"open Firefox\" or \"volume up\".".into())
+        Err(intent::unsupported(text)
+            .unwrap_or("Not a command I know yet. Try \"open Firefox\" or \"volume up\".")
+            .to_string())
     };
     let result = planned.and_then(|plan| match plan {
         files::Plan::Reply(reply) => Ok((reply, None)),

@@ -16,7 +16,7 @@ const RUNNABLE: [&str; 11] = [
 
 /// Everything VOX is able to ask for. Step 9 adds the code that carries these out.
 #[derive(Clone, Debug, PartialEq)]
-#[allow(dead_code)] // Screenshots and shutdown have no voice command yet.
+#[allow(dead_code)] // Shutdown has no voice command yet.
 pub enum Action {
     OpenApp(String),
     OpenUrl(String),

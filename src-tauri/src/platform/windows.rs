@@ -82,6 +82,10 @@ pub fn open_file(path: &std::path::Path) -> Result<(), String> {
     start("explorer.exe", &[path.as_os_str()])
 }
 
+pub fn take_screenshot() -> Result<(), String> {
+    start("explorer.exe", &["ms-screenclip:".as_ref()])
+}
+
 pub fn open_url(url: &str) -> Result<(), String> {
     start(
         "rundll32.exe",
