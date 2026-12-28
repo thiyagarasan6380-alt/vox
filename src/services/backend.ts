@@ -24,6 +24,7 @@ export interface ListeningStatus {
   listening: boolean;
   message: string;
   transcript: string | null;
+  confirm: Prompt | null;
 }
 
 export type SpeechModel = Settings["whisperModel"];
@@ -67,6 +68,6 @@ export const backend = {
   setApiKey: (provider: Provider, key: string) => invoke<void>("set_api_key", { provider, key }),
   deleteApiKey: (provider: Provider) => invoke<void>("delete_api_key", { provider }),
   requestClearData: () => invoke<Prompt>("request_clear_data"),
-  confirmAction: (id: number) => invoke<ShortcutStatus>("confirm_action", { id }),
+  confirmAction: (id: number) => invoke<string>("confirm_action", { id }),
   cancelAction: (id: number) => invoke<void>("cancel_action", { id }),
 };

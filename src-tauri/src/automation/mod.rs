@@ -1,4 +1,6 @@
 //! The tools. `run` accepts only an `Approved`, so nothing gets here without passing the gate.
+pub mod files;
+
 use crate::{
     platform,
     security::permissions::{Action, Approved},
@@ -60,6 +62,38 @@ pub fn run(approved: Approved) -> Result<String, String> {
         Action::LockScreen => {
             platform::lock_screen()?;
             Ok("Locking the screen.".into())
+        }
+        Action::CreateFolder(path) => {
+            std::fs::create_dir(path).map_err(|e| match e.kind() {
+                std::io::ErrorKind::AlreadyExists => "That folder already exists.".to_string(),
+                _ => "Could not create the folder.".to_string(),
+            })?;
+            Ok(format!("Created {}.", path.display()))
+        }
+        Action::OpenFile(path) => {
+            platform::open_file(path)?;
+            Ok(format!("Opening {}.", path.display()))
+        }
+        Action::Move { from, to } => {
+            // `rename` would silently replace a file that is already there.
+            if to.symlink_metadata().is_ok() {
+                return Err(format!(
+                    "{} already exists, so nothing was changed.",
+                    to.display()
+                ));
+            }
+            std::fs::rename(from, to).map_err(|e| {
+                eprintln!("move: {e}");
+                "Could not move it.".to_string()
+            })?;
+            Ok(format!("Moved to {}.", to.display()))
+        }
+        Action::Delete(path) => {
+            trash::delete(path).map_err(|e| {
+                eprintln!("trash: {e}");
+                "Could not move it to the Trash.".to_string()
+            })?;
+            Ok(format!("Moved {} to the Trash.", path.display()))
         }
         _ => Err("VOX cannot do that yet.".into()),
     }

@@ -2,12 +2,13 @@
 use crate::{
     assistant,
     audio::{self, Microphone, Recorder, Status},
+    automation,
     config::{Settings, WhisperModel},
     database::Database,
     platform::{self, ShortcutStatus},
     security::{
         self,
-        permissions::{Action, Decision, Gate},
+        permissions::{Action, Decision, Gate, Prompt},
         Provider,
     },
     speech::model::{ModelStatus, ModelStore},
@@ -154,13 +155,6 @@ pub async fn delete_api_key(provider: Provider) -> Result<(), String> {
     security::delete_key(provider)
 }
 
-/// The reply to a request: either done, or a question for the user.
-#[derive(Serialize)]
-pub struct Prompt {
-    id: u64,
-    summary: String,
-}
-
 #[tauri::command]
 pub async fn request_clear_data(gate: State<'_, Gate>) -> Result<Prompt, String> {
     match gate.request(Action::ClearData, &[])? {
@@ -177,18 +171,30 @@ pub async fn confirm_action(
     state: State<'_, AppState>,
     gate: State<'_, Gate>,
     id: u64,
-) -> Result<ShortcutStatus, String> {
-    let approved = gate.confirm(id)?;
-    match approved.action() {
-        Action::ClearData => clear_data(&app, &state),
-        _ => Err("VOX cannot carry out that action yet.".into()),
-    }
+) -> Result<String, String> {
+    let result = gate
+        .confirm(id)
+        .and_then(|approved| match approved.action() {
+            Action::ClearData => clear_data(&app, &state).map(|_| "All data cleared.".to_string()),
+            _ => automation::run(approved),
+        });
+    let message = result.clone().unwrap_or_else(|e| e);
+    close_question(&app, id, &message);
+    result
 }
 
 #[tauri::command]
-pub async fn cancel_action(gate: State<'_, Gate>, id: u64) -> Result<(), String> {
+pub async fn cancel_action(app: AppHandle, gate: State<'_, Gate>, id: u64) -> Result<(), String> {
     gate.cancel(id);
+    close_question(&app, id, "Cancelled. Nothing was changed.");
     Ok(())
+}
+
+fn close_question(app: &AppHandle, id: u64, message: &str) {
+    if let Some(status) = app.state::<Recorder>().answered(id, message) {
+        // A failed emit only means the window is closing.
+        let _ = app.emit("vox://listening", status);
+    }
 }
 
 fn clear_data(app: &AppHandle, state: &AppState) -> Result<ShortcutStatus, String> {

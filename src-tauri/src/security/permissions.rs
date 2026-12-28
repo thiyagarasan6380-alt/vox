@@ -1,6 +1,7 @@
 //! The gate every action passes before it runs. Speech and AI can only *describe* an
 //! `Action`; running one needs an `Approved`, which only this module can create.
 //! There is deliberately no "run a shell command" action.
+use serde::Serialize;
 use std::{
     path::{Component, Path, PathBuf},
     sync::{Mutex, PoisonError},
@@ -15,7 +16,7 @@ const RUNNABLE: [&str; 11] = [
 
 /// Everything VOX is able to ask for. Step 9 adds the code that carries these out.
 #[derive(Clone, Debug, PartialEq)]
-#[allow(dead_code)] // The file tools arrive in step 9b.
+#[allow(dead_code)] // Screenshots and shutdown have no voice command yet.
 pub enum Action {
     OpenApp(String),
     OpenUrl(String),
@@ -39,6 +40,13 @@ impl Approved {
     pub fn action(&self) -> &Action {
         &self.0
     }
+}
+
+/// A question waiting for the user's click.
+#[derive(Clone, Debug, Serialize)]
+pub struct Prompt {
+    pub id: u64,
+    pub summary: String,
 }
 
 #[derive(Debug)]
@@ -125,12 +133,8 @@ impl Gate {
 /// The question to ask, or `None` if the action is harmless enough to run at once.
 fn confirmation(action: &Action) -> Option<String> {
     Some(match action {
-        Action::Delete(path) => format!("Delete {}?", path.display()),
-        Action::Move { from, to } => format!(
-            "Move {} to {}? Anything already there may be replaced.",
-            from.display(),
-            to.display()
-        ),
+        Action::Delete(path) => format!("Move {} to the Trash?", path.display()),
+        Action::Move { from, to } => format!("Move {} to {}?", from.display(), to.display()),
         Action::OpenFile(path) if is_runnable(path) => {
             format!("{} can run a program. Open it?", path.display())
         }

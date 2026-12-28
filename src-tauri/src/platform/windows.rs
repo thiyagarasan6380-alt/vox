@@ -78,6 +78,10 @@ pub fn launch(app: &App) -> Result<(), String> {
     start("explorer.exe", &[app.target.as_os_str()])
 }
 
+pub fn open_file(path: &std::path::Path) -> Result<(), String> {
+    start("explorer.exe", &[path.as_os_str()])
+}
+
 pub fn open_url(url: &str) -> Result<(), String> {
     start(
         "rundll32.exe",

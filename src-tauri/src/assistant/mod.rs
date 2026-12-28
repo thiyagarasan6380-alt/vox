@@ -1,10 +1,10 @@
 //! Background lifecycle: showing, hiding, tray and activation shortcut.
 use crate::{
     audio::{self, Event, Outcome, Recorder},
-    automation,
+    automation::{self, files},
     commands::AppState,
     platform::{self, ShortcutMethod, ShortcutStatus},
-    security::permissions::{Decision, Gate},
+    security::permissions::{Decision, Gate, Prompt},
     speech::{engine, model::ModelStore},
 };
 pub mod intent;
@@ -64,10 +64,11 @@ pub fn listen(app: &AppHandle) {
             Ok(text) if text.is_empty() => Outcome::message("No words were recognised. Try again."),
             Ok(text) => {
                 let seconds = started.elapsed().as_secs_f32();
-                let result = command(&handle.state::<Gate>(), &text, &folders);
+                let (result, confirm) = command(&handle.state::<Gate>(), &text, &folders);
                 Outcome {
                     message: format!("{result} (heard in {seconds:.1} s)"),
                     transcript: Some(text),
+                    confirm,
                 }
             }
             Err(message) => Outcome::message(message),
@@ -84,21 +85,27 @@ pub fn listen(app: &AppHandle) {
         });
 }
 
-/// Runs what was said, if it is a known command, and reports the result.
-fn command(gate: &Gate, text: &str, folders: &[PathBuf]) -> String {
-    let Some(action) = intent::parse(text) else {
-        return "Not a command I know yet. Try \"open Firefox\" or \"volume up\".".into();
+/// Runs what was said, if it is a known command. Returns a report, and a question if the
+/// action needs the user's click first.
+fn command(gate: &Gate, text: &str, folders: &[PathBuf]) -> (String, Option<Prompt>) {
+    let planned = if let Some(request) = intent::parse_file(text) {
+        files::plan(request, folders)
+    } else if let Some(action) = intent::parse(text) {
+        Ok(files::Plan::Act(automation::resolve(action)))
+    } else {
+        Err("Not a command I know yet. Try \"open Firefox\" or \"volume up\".".into())
     };
-    let result = match gate.request(automation::resolve(action), folders) {
-        Ok(Decision::Run(approved)) => automation::run(approved),
-        // None of the voice commands needs a confirmation yet.
-        Ok(Decision::Ask { id, .. }) => {
-            gate.cancel(id);
-            Err("That needs a confirmation, which voice commands cannot show yet.".into())
-        }
-        Err(message) => Err(message),
-    };
-    result.unwrap_or_else(|message| message)
+    let result = planned.and_then(|plan| match plan {
+        files::Plan::Reply(reply) => Ok((reply, None)),
+        files::Plan::Act(action) => match gate.request(action, folders)? {
+            Decision::Run(approved) => Ok((automation::run(approved)?, None)),
+            Decision::Ask { id, summary } => Ok((
+                "Waiting for your confirmation.".into(),
+                Some(Prompt { id, summary }),
+            )),
+        },
+    });
+    result.unwrap_or_else(|message| (message, None))
 }
 
 /// Registers the shortcut with the method that works on this desktop.

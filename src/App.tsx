@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { LayoutDashboard, Mic, Settings as SettingsIcon } from "lucide-react";
+import ConfirmDialog from "./components/ConfirmDialog";
 import Assistant from "./pages/Assistant";
 import Dashboard from "./pages/Dashboard";
 import SettingsPage from "./pages/Settings";
@@ -14,7 +15,7 @@ const tabs = [
 
 export default function App() {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("assistant");
-  const [status, setStatus] = useState<ListeningStatus>({ listening: false, message: "", transcript: null });
+  const [status, setStatus] = useState<ListeningStatus>({ listening: false, message: "", transcript: null, confirm: null });
   const [level, setLevel] = useState(0);
 
   // Rust reports every change, including ones started by the shortcut.
@@ -56,6 +57,13 @@ export default function App() {
         {tab === "dashboard" && <Dashboard />}
         {tab === "settings" && <SettingsPage />}
       </main>
+      {status.confirm && (
+        <ConfirmDialog
+          prompt={status.confirm}
+          onConfirm={() => void backend.confirmAction(status.confirm!.id).catch(console.error)}
+          onCancel={() => void backend.cancelAction(status.confirm!.id).catch(console.error)}
+        />
+      )}
     </div>
   );
 }

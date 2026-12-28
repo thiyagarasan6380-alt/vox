@@ -1,8 +1,20 @@
 //! Understands simple English commands without AI. Step 10 adds free-form language.
 use crate::security::permissions::Action;
 
-/// Returns `None` when the words are not one of the known commands.
-pub fn parse(text: &str) -> Option<Action> {
+/// What was asked about a file or folder, before any name has been looked up.
+#[derive(Debug, PartialEq)]
+pub enum FileRequest {
+    CreateFolder { name: String, place: Option<String> },
+    Find(String),
+    Open { name: String, folder: bool },
+    Delete { name: String, folder: bool },
+    Rename { name: String, to: String },
+    Move { name: String, place: String },
+}
+
+/// The words of a command without politeness: lower-cased, and with their capitals.
+fn normalize(text: &str) -> (Vec<String>, Vec<String>) {
+    let text = text.replace(" dot ", ".");
     let original: Vec<&str> = text
         .split_whitespace()
         .map(|w| w.trim_matches(|c: char| ",.!?\"'".contains(c)))
@@ -11,7 +23,6 @@ pub fn parse(text: &str) -> Option<Action> {
     let lower: Vec<String> = original.iter().map(|w| w.to_lowercase()).collect();
     let mut words: Vec<&str> = lower.iter().map(String::as_str).collect();
 
-    // Drop politeness around the command.
     let mut skipped = 0;
     for lead in [
         &["hey", "vox"][..],
@@ -32,8 +43,93 @@ pub fn parse(text: &str) -> Option<Action> {
             _ => break,
         }
     }
-    // The same words with their capitals, for search terms.
-    let spoken = &original[skipped..skipped + words.len()];
+    let end = skipped + words.len();
+    (
+        words.iter().map(|w| w.to_string()).collect(),
+        original[skipped..end]
+            .iter()
+            .map(|w| w.to_string())
+            .collect(),
+    )
+}
+
+/// File commands always say "file", "folder" or "document", except rename and move.
+pub fn parse_file(text: &str) -> Option<FileRequest> {
+    let (lower, spoken) = normalize(text);
+    let mut words: Vec<&str> = lower.iter().map(String::as_str).collect();
+    // Articles carry no meaning here; remember where each kept word came from.
+    let kept: Vec<usize> = (0..words.len())
+        .filter(|&i| !["a", "an", "the", "my"].contains(&words[i]))
+        .collect();
+    words = kept.iter().map(|&i| words[i]).collect();
+    let join = |from: usize, to: usize| -> Option<String> {
+        (from < to).then(|| {
+            kept[from..to]
+                .iter()
+                .map(|&i| spoken[i].as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+    };
+    let end = words.len();
+    // Where the name starts after an optional "called" or "named".
+    let name_from = |n: usize| match words.get(n) {
+        Some(&("called" | "named")) => n + 1,
+        _ => n,
+    };
+    let is_folder = |w: &str| w == "folder";
+    const KINDS: [&str; 3] = ["file", "folder", "document"];
+
+    match words.as_slice() {
+        ["create" | "make", rest @ ..] => {
+            let skip = usize::from(rest.first() == Some(&"new"));
+            if rest.get(skip) != Some(&"folder") {
+                return None;
+            }
+            let start = name_from(skip + 2);
+            let (stop, place) = match words.as_slice() {
+                [.., "in", place] => (end - 2, Some(place.to_string())),
+                _ => (end, None),
+            };
+            Some(FileRequest::CreateFolder {
+                name: join(start, stop)?,
+                place,
+            })
+        }
+        ["find", kind, ..] if KINDS.contains(kind) || *kind == "files" => {
+            Some(FileRequest::Find(join(name_from(2), end)?))
+        }
+        ["open", kind, ..] if KINDS.contains(kind) => Some(FileRequest::Open {
+            name: join(name_from(2), end)?,
+            folder: is_folder(kind),
+        }),
+        ["delete" | "remove", kind, ..] if KINDS.contains(kind) => Some(FileRequest::Delete {
+            name: join(name_from(2), end)?,
+            folder: is_folder(kind),
+        }),
+        ["rename", ..] => {
+            let start = if KINDS.contains(words.get(1)?) { 2 } else { 1 };
+            let to = words.iter().position(|w| *w == "to")?;
+            Some(FileRequest::Rename {
+                name: join(name_from(start), to)?,
+                to: join(to + 1, end)?,
+            })
+        }
+        ["move", .., "to", place] => {
+            let start = if KINDS.contains(words.get(1)?) { 2 } else { 1 };
+            Some(FileRequest::Move {
+                name: join(name_from(start), end - 2)?,
+                place: place.to_string(),
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Returns `None` when the words are not one of the known commands.
+pub fn parse(text: &str) -> Option<Action> {
+    let (lower, spoken) = normalize(text);
+    let words: Vec<&str> = lower.iter().map(String::as_str).collect();
     let after = |n: usize| (spoken.len() > n).then(|| spoken[n..].join(" "));
 
     match words.as_slice() {
@@ -143,6 +239,66 @@ mod tests {
         );
         assert_eq!(parse("Mute."), Some(Action::Mute(true)));
         assert_eq!(parse("Lock my computer"), Some(Action::LockScreen));
+    }
+
+    #[test]
+    fn understands_file_commands() {
+        let s = String::from;
+        assert_eq!(
+            parse_file("Create a new folder called My Projects."),
+            Some(FileRequest::CreateFolder {
+                name: s("Projects"),
+                place: None
+            }),
+            "articles such as \"my\" are dropped"
+        );
+        assert_eq!(
+            parse_file("Make folder Photos in Downloads"),
+            Some(FileRequest::CreateFolder {
+                name: s("Photos"),
+                place: Some(s("downloads"))
+            })
+        );
+        assert_eq!(
+            parse_file("Find the file report."),
+            Some(FileRequest::Find(s("report")))
+        );
+        assert_eq!(
+            parse_file("Open file notes dot txt"),
+            Some(FileRequest::Open {
+                name: s("notes.txt"),
+                folder: false
+            })
+        );
+        assert_eq!(
+            parse_file("Delete the folder old"),
+            Some(FileRequest::Delete {
+                name: s("old"),
+                folder: true
+            })
+        );
+        assert_eq!(
+            parse_file("Rename file notes to ideas"),
+            Some(FileRequest::Rename {
+                name: s("notes"),
+                to: s("ideas")
+            })
+        );
+        assert_eq!(
+            parse_file("Move report to Downloads"),
+            Some(FileRequest::Move {
+                name: s("report"),
+                place: s("downloads")
+            })
+        );
+        for other in [
+            "open files",
+            "open firefox",
+            "delete everything",
+            "create a folder",
+        ] {
+            assert_eq!(parse_file(other), None, "{other}");
+        }
     }
 
     #[test]

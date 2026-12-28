@@ -1,4 +1,5 @@
 //! Microphone capture. A stream exists only while VOX is listening, and audio stays in memory.
+use crate::security::permissions::Prompt;
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
     Device, FromSample, Sample, SampleFormat, SizedSample, Stream, StreamConfig,
@@ -30,12 +31,15 @@ pub struct Status {
     pub message: String,
     /// The words from the last recording. Kept in memory only.
     pub transcript: Option<String>,
+    /// A risky action waiting for the user's click.
+    pub confirm: Option<Prompt>,
 }
 
 /// What became of a recording: a line for the user and, if any were found, the words.
 pub struct Outcome {
     pub message: String,
     pub transcript: Option<String>,
+    pub confirm: Option<Prompt>,
 }
 
 impl Outcome {
@@ -43,6 +47,7 @@ impl Outcome {
         Self {
             message: message.into(),
             transcript: None,
+            confirm: None,
         }
     }
 }
@@ -131,6 +136,7 @@ impl Recorder {
                 listening: false,
                 message: outcome.message,
                 transcript: outcome.transcript,
+                confirm: outcome.confirm,
             };
             {
                 let mut inner = lock(&shared);
@@ -139,6 +145,17 @@ impl Recorder {
             }
             notify(Event::Status(status));
         });
+    }
+
+    /// Closes the question `id` with `message`. Returns the new status if it was showing.
+    pub fn answered(&self, id: u64, message: &str) -> Option<Status> {
+        let mut inner = lock(&self.0);
+        if inner.status.confirm.as_ref().map(|p| p.id) != Some(id) {
+            return None;
+        }
+        inner.status.confirm = None;
+        inner.status.message = message.into();
+        Some(inner.status.clone())
     }
 
     /// Forgets the last message and transcript.
@@ -238,6 +255,7 @@ fn record(
         listening: true,
         message: "Listening".into(),
         transcript: None,
+        confirm: None,
     });
 
     let started = Instant::now();

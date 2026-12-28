@@ -259,6 +259,11 @@ pub fn open_url(url: &str) -> Result<(), String> {
     on_main_thread(move |context| gio::AppInfo::launch_default_for_uri(&url, context.as_ref()))
 }
 
+pub fn open_file(path: &std::path::Path) -> Result<(), String> {
+    let uri = glib::filename_to_uri(path, None).map_err(|_| "That path cannot be opened.")?;
+    open_url(&uri)
+}
+
 /// PipeWire's `wpctl` first, then `pactl` for PulseAudio systems.
 fn audio(wpctl: &[&str], pactl: &[&str]) -> Result<(), String> {
     if tool("wpctl", wpctl) || tool("pactl", pactl) {
