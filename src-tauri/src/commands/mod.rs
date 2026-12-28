@@ -229,3 +229,11 @@ pub async fn local_ai_status(state: tauri::State<'_, AppState>) -> Result<String
         .map_err(|e| e.to_string())?;
     crate::ai::status(&settings.ollama_url, &settings.ollama_model).await
 }
+
+/// Whether the saved online provider, model and key work.
+#[tauri::command]
+pub async fn online_ai_status(state: tauri::State<'_, AppState>) -> Result<String, String> {
+    let settings = lock(&state.db)?.load_settings().map_err(storage)?;
+    let (provider, model) = settings.online();
+    crate::ai::online_status(provider, model).await
+}

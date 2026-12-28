@@ -84,6 +84,7 @@ pub fn run() {
             commands::confirm_action,
             commands::cancel_action,
             commands::local_ai_status,
+            commands::online_ai_status,
         ])
         .run(tauri::generate_context!())
         .expect("VOX could not start");

@@ -4,7 +4,7 @@ use crate::{
     audio::{self, Event, Outcome, Recorder},
     automation::{self, files},
     commands::AppState,
-    config::AiMode,
+    config::{AiMode, Settings},
     platform::{self, ShortcutMethod, ShortcutStatus},
     security::permissions::{Action, Decision, Gate, Prompt},
     speech::{engine, model::ModelStore},
@@ -57,9 +57,7 @@ pub fn listen(app: &AppHandle) {
     let folders = settings.approved_folders.clone();
     let handle = app.clone();
     let language = settings.language.code();
-    // Online mode never sends text anywhere yet: that is step 11.
-    let local_ai = (settings.ai_mode != AiMode::Online)
-        .then(|| (settings.ollama_url.clone(), settings.ollama_model.clone()));
+    let ai_setup = ai_setup(&settings);
     let finish = move |samples: Vec<f32>| {
         if !model.is_file() {
             let recorded = audio::summary(&samples);
@@ -72,13 +70,10 @@ pub fn listen(app: &AppHandle) {
             Ok(text) if text.is_empty() => Outcome::message("No words were recognised. Try again."),
             Ok(text) => {
                 let seconds = started.elapsed().as_secs_f32();
-                let (result, confirm) = command(
-                    &handle.state::<Gate>(),
-                    &text,
-                    &folders,
-                    local_ai.as_ref(),
-                    || hide_for_capture(&handle),
-                );
+                let (result, confirm) =
+                    command(&handle.state::<Gate>(), &text, &folders, &ai_setup, || {
+                        hide_for_capture(&handle)
+                    });
                 Outcome {
                     message: format!("{result} (heard in {seconds:.1} s)"),
                     transcript: Some(text),
@@ -113,10 +108,10 @@ fn command(
     gate: &Gate,
     text: &str,
     folders: &[PathBuf],
-    local_ai: Option<&(String, String)>,
+    ai_setup: &ai::Setup,
     before_capture: impl Fn(),
 ) -> (String, Option<Prompt>) {
-    let planned = understand(text, local_ai).and_then(|understood| match understood {
+    let planned = understand(text, ai_setup).and_then(|understood| match understood {
         Understood::File(request) => files::plan(request, folders),
         Understood::Do(action) => {
             if action == Action::TakeScreenshot {
@@ -138,8 +133,8 @@ fn command(
     result.unwrap_or_else(|message| (message, None))
 }
 
-/// Exact commands are matched first, instantly. Only other wording goes to the local model.
-fn understand(text: &str, local_ai: Option<&(String, String)>) -> Result<Understood, String> {
+/// Exact commands are matched first, instantly. Only other wording goes to a model.
+fn understand(text: &str, ai_setup: &ai::Setup) -> Result<Understood, String> {
     if let Some(request) = intent::parse_file(text) {
         return Ok(Understood::File(request));
     }
@@ -150,10 +145,17 @@ fn understand(text: &str, local_ai: Option<&(String, String)>) -> Result<Underst
         return Err(reason.into());
     }
     let unknown = "Not a command I know yet. Try \"open Firefox\" or \"volume up\".";
-    let Some((url, model)) = local_ai else {
-        return Err(unknown.into());
-    };
-    tauri::async_runtime::block_on(ai::understand(url, model, text))?.ok_or_else(|| unknown.into())
+    tauri::async_runtime::block_on(ai::interpret(ai_setup, text))?.ok_or_else(|| unknown.into())
+}
+
+/// Local mode never goes online, and online mode never needs Ollama.
+fn ai_setup(settings: &Settings) -> ai::Setup {
+    let (provider, model) = settings.online();
+    ai::Setup {
+        local: (settings.ai_mode != AiMode::Online)
+            .then(|| (settings.ollama_url.clone(), settings.ollama_model.clone())),
+        online: (settings.ai_mode != AiMode::Local).then(|| (provider, model.to_string())),
+    }
 }
 
 /// Registers the shortcut with the method that works on this desktop.

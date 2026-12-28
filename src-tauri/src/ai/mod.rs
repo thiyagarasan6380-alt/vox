@@ -1,11 +1,12 @@
-//! Free-form commands through a local Ollama model.
+//! Free-form commands through a local Ollama model or an online provider.
 //!
-//! The model cannot run anything. It only picks one entry from a fixed list, which is turned
+//! A model cannot run anything. It only picks one entry from a fixed list, which is turned
 //! into the same typed request as a spoken command and checked by the permission gate.
-//! Online providers (Gemini, OpenAI) are step 11 and are not implemented.
+pub mod online;
+
 use crate::{
     assistant::intent::{self, FileRequest},
-    security::permissions::Action,
+    security::{permissions::Action, Provider},
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -37,7 +38,8 @@ Pick exactly one action. Use \"name\" for the app, website address, search words
 folder name, copying names exactly as spoken. Use \"to\" for the new name (rename_file) or the \
 destination folder (move_file, create_folder). Leave unused fields empty. Use \"none\" for \
 chat, questions, statements, negations such as \"do not\", several requests at once, or \
-anything the list cannot do.";
+anything the list cannot do. \
+Something being too loud means volume_down; too quiet means volume_up.";
 
 #[derive(Debug, PartialEq)]
 pub enum Understood {
@@ -72,6 +74,60 @@ fn unreachable(error: reqwest::Error) -> String {
     }
 }
 
+/// The only shape an answer may take.
+fn schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "action": { "type": "string", "enum": ACTIONS },
+            "name": { "type": "string" },
+            "to": { "type": "string" }
+        },
+        "required": ["action", "name", "to"],
+        "additionalProperties": false
+    })
+}
+
+/// Which models may be asked. Local is tried first when both are set (hybrid mode).
+pub struct Setup {
+    /// Ollama address and model.
+    pub local: Option<(String, String)>,
+    /// Online provider and model.
+    pub online: Option<(Provider, String)>,
+}
+
+/// What was meant by words that are not a built-in command.
+pub async fn interpret(setup: &Setup, text: &str) -> Result<Option<Understood>, String> {
+    let mut local = Ok(None);
+    if let Some((url, model)) = &setup.local {
+        local = understand(url, model, text).await;
+        if matches!(local, Ok(Some(_))) {
+            return local;
+        }
+    }
+    match &setup.online {
+        Some((provider, model)) => ask_online(*provider, model, text).await,
+        None => local,
+    }
+}
+
+async fn ask_online(
+    provider: Provider,
+    model: &str,
+    text: &str,
+) -> Result<Option<Understood>, String> {
+    let content = online::ask(provider, model, text).await?;
+    Ok(read_content(&content, text))
+}
+
+/// Sends a fixed sample command, so no words of the user's leave the computer.
+pub async fn online_status(provider: Provider, model: &str) -> Result<String, String> {
+    match ask_online(provider, model, "please bring up firefox").await? {
+        Some(_) => Ok(format!("{model} answered. Online AI is ready.")),
+        None => Ok(format!("{model} answered, but not as expected.")),
+    }
+}
+
 /// Asks the local model what was meant. `Ok(None)` means it is not something VOX does.
 pub async fn understand(url: &str, model: &str, text: &str) -> Result<Option<Understood>, String> {
     let body = json!({
@@ -79,15 +135,7 @@ pub async fn understand(url: &str, model: &str, text: &str) -> Result<Option<Und
         "stream": false,
         "keep_alive": "10m",
         "options": { "temperature": 0 },
-        "format": {
-            "type": "object",
-            "properties": {
-                "action": { "type": "string", "enum": ACTIONS },
-                "name": { "type": "string" },
-                "to": { "type": "string" }
-            },
-            "required": ["action", "name", "to"]
-        },
+        "format": schema(),
         "messages": [
             { "role": "system", "content": INSTRUCTIONS },
             { "role": "user", "content": text }
@@ -112,7 +160,11 @@ pub async fn understand(url: &str, model: &str, text: &str) -> Result<Option<Und
 
 fn read_reply(reply: &[u8], spoken: &str) -> Option<Understood> {
     let reply: Value = serde_json::from_slice(reply).ok()?;
-    let choice: Choice = serde_json::from_str(reply["message"]["content"].as_str()?).ok()?;
+    read_content(reply["message"]["content"].as_str()?, spoken)
+}
+
+fn read_content(content: &str, spoken: &str) -> Option<Understood> {
+    let choice: Choice = serde_json::from_str(content).ok()?;
     decide(choice, spoken)
 }
 

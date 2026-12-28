@@ -40,6 +40,13 @@ Exact commands work without it. For freer wording, install [Ollama](https://olla
 run `ollama pull qwen2.5:1.5b`, then press **Test local AI** in Settings. The model only chooses
 from VOX's fixed list of actions, and it runs on this computer.
 
+## Online AI (optional)
+
+Choose **Online** or **Hybrid** under AI mode, save a Gemini or OpenAI key, save the settings and
+press **Test online AI**. Online mode sends the text of commands VOX does not know to the
+provider. Hybrid asks Ollama first and goes online only if that finds nothing. Audio and files
+are never sent. The provider may charge for requests.
+
 ## Uninstall
 
 Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppImage).

@@ -9,6 +9,9 @@ export interface Settings {
   aiMode: AiMode;
   ollamaUrl: string;
   ollamaModel: string;
+  onlineProvider: "gemini" | "openai";
+  geminiModel: string;
+  openaiModel: string;
   whisperModel: "tiny" | "base";
   microphone: string | null;
   approvedFolders: string[];
@@ -59,6 +62,7 @@ export const backend = {
   stopListening: () => invoke<void>("stop_listening"),
   speechModelStatus: (model: SpeechModel) => invoke<ModelStatus>("speech_model_status", { model }),
   localAiStatus: () => invoke<string>("local_ai_status"),
+  onlineAiStatus: () => invoke<string>("online_ai_status"),
   downloadSpeechModel: (model: SpeechModel) => invoke<void>("download_speech_model", { model }),
   deleteSpeechModel: (model: SpeechModel) => invoke<void>("delete_speech_model", { model }),
   getSettings: () => invoke<Settings>("get_settings"),

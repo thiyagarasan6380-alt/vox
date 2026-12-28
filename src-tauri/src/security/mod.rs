@@ -35,6 +35,15 @@ pub fn set_key(provider: Provider, key: &str) -> Result<(), String> {
     provider.entry()?.set_password(key).map_err(readable)
 }
 
+/// For requests made by the core. The key is never sent to the UI.
+pub(crate) fn get_key(provider: Provider) -> Result<Option<String>, String> {
+    match provider.entry()?.get_password() {
+        Ok(key) => Ok(Some(key)),
+        Err(Error::NoEntry) => Ok(None),
+        Err(e) => Err(readable(e)),
+    }
+}
+
 pub fn has_key(provider: Provider) -> Result<bool, String> {
     match provider.entry()?.get_password() {
         Ok(_) => Ok(true),

@@ -145,6 +145,10 @@ pub fn parse(text: &str) -> Option<Action> {
     let words: Vec<&str> = lower.iter().map(String::as_str).collect();
     let after = |n: usize| (spoken.len() > n).then(|| spoken[n..].join(" "));
 
+    if let Some(up) = loudness(&words) {
+        return Some(Action::ChangeVolume { up });
+    }
+
     match words.as_slice() {
         ["mute"] | ["mute", "volume" | "sound"] | ["mute", "the", "volume" | "sound"] => {
             Some(Action::Mute(true))
@@ -190,6 +194,27 @@ pub fn parse(text: &str) -> Option<Action> {
                 _ => Some(Action::OpenApp(name.join(" "))),
             }
         }
+        _ => None,
+    }
+}
+
+/// "It's too loud" asks for less volume, which a small model can get backwards.
+fn loudness(words: &[&str]) -> Option<bool> {
+    let said = words.join(" ");
+    let rest = [
+        "it's ",
+        "it’s ",
+        "its ",
+        "it is ",
+        "the volume is ",
+        "the sound is ",
+    ]
+    .iter()
+    .find_map(|lead| said.strip_prefix(lead))
+    .unwrap_or(&said);
+    match rest {
+        "too loud" => Some(false),
+        "too quiet" | "too low" | "too soft" => Some(true),
         _ => None,
     }
 }
@@ -257,6 +282,18 @@ mod tests {
             Some(Action::ChangeVolume { up: false })
         );
         assert_eq!(parse("Mute."), Some(Action::Mute(true)));
+        for text in ["It's too loud.", "Too loud", "The volume is too loud"] {
+            assert_eq!(
+                parse(text),
+                Some(Action::ChangeVolume { up: false }),
+                "{text}"
+            );
+        }
+        assert_eq!(
+            parse("It is too quiet"),
+            Some(Action::ChangeVolume { up: true })
+        );
+        assert_eq!(parse("the movie was too loud"), None);
         assert_eq!(parse("Lock my computer"), Some(Action::LockScreen));
     }
 

@@ -1,4 +1,5 @@
 //! User settings and their validation. Secrets never belong here.
+use crate::security::Provider;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -24,6 +25,13 @@ pub enum AiMode {
 pub enum WhisperModel {
     Tiny,
     Base,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OnlineProvider {
+    Gemini,
+    OpenAi,
 }
 
 /// The language being spoken. `Auto` lets Whisper detect it.
@@ -61,6 +69,9 @@ pub struct Settings {
     pub ai_mode: AiMode,
     pub ollama_url: String,
     pub ollama_model: String,
+    pub online_provider: OnlineProvider,
+    pub gemini_model: String,
+    pub openai_model: String,
     pub whisper_model: WhisperModel,
     pub language: Language,
     /// The only places where VOX may create, open, move or delete files.
@@ -76,6 +87,9 @@ impl Default for Settings {
             ai_mode: AiMode::Local,
             ollama_url: "http://127.0.0.1:11434".into(),
             ollama_model: "qwen2.5:1.5b".into(),
+            online_provider: OnlineProvider::Gemini,
+            gemini_model: "gemini-3.5-flash-lite".into(),
+            openai_model: "gpt-6-luna".into(),
             whisper_model: WhisperModel::Base,
             language: Language::En,
             approved_folders: default_folders(),
@@ -85,6 +99,14 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The chosen online provider and its model.
+    pub fn online(&self) -> (Provider, &str) {
+        match self.online_provider {
+            OnlineProvider::Gemini => (Provider::Gemini, &self.gemini_model),
+            OnlineProvider::OpenAi => (Provider::OpenAi, &self.openai_model),
+        }
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         let parts: Vec<&str> = self.shortcut.split('+').map(str::trim).collect();
         if parts.len() < 2 || parts.iter().any(|p| p.is_empty()) {
@@ -113,6 +135,15 @@ impl Settings {
         if self.ollama_model.trim().is_empty() {
             return Err("Enter a local model name.".into());
         }
+        // The name becomes part of a web address.
+        let plain = |m: &str| {
+            !m.is_empty()
+                && m.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "-._".contains(c))
+        };
+        if !plain(&self.gemini_model) || !plain(&self.openai_model) {
+            return Err("Online model names use only letters, numbers, - . and _.".into());
+        }
         Ok(())
     }
 }
@@ -139,6 +170,8 @@ mod tests {
             |s| s.ollama_url = "http://localhost:1@example.com".into()
         ));
         assert!(bad(|s| s.ollama_model = " ".into()));
+        assert!(bad(|s| s.gemini_model = "../files?x=".into()));
+        assert!(bad(|s| s.openai_model = String::new()));
         assert!(bad(|s| s.approved_folders = vec!["Documents".into()]));
         assert!(bad(|s| {
             let root = if cfg!(windows) { r"C:\" } else { "/" };

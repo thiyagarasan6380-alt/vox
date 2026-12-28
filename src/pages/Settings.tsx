@@ -72,15 +72,45 @@ export default function SettingsPage() {
             <option value="hybrid">Hybrid</option>
           </select>
         </label>
-        <label className="block">
-          Ollama address
-          <input className="field" value={form.ollamaUrl} onChange={(e) => set({ ollamaUrl: e.target.value })} />
-        </label>
-        <label className="block">
-          Local model
-          <input className="field" value={form.ollamaModel} onChange={(e) => set({ ollamaModel: e.target.value })} />
-        </label>
-        <LocalAiCheck />
+        {form.aiMode !== "online" && (
+          <>
+            <label className="block">
+              Ollama address
+              <input className="field" value={form.ollamaUrl} onChange={(e) => set({ ollamaUrl: e.target.value })} />
+            </label>
+            <label className="block">
+              Local model
+              <input className="field" value={form.ollamaModel} onChange={(e) => set({ ollamaModel: e.target.value })} />
+            </label>
+            <AiCheck label="Test local AI" check={backend.localAiStatus} />
+          </>
+        )}
+        {form.aiMode !== "local" && (
+          <>
+            <p className="text-white/60">
+              {form.aiMode === "online"
+                ? "Commands that VOX does not know by itself are sent as text to the provider below."
+                : "Commands that the local AI cannot work out are sent as text to the provider below."}
+              {" "}Your audio and files are not sent.
+            </p>
+            <label className="block">
+              Online provider
+              <select className="field" value={form.onlineProvider} onChange={(e) => set({ onlineProvider: e.target.value as Settings["onlineProvider"] })}>
+                <option value="gemini">Gemini</option>
+                <option value="openai">OpenAI</option>
+              </select>
+            </label>
+            <label className="block">
+              Online model
+              {form.onlineProvider === "gemini" ? (
+                <input className="field" value={form.geminiModel} onChange={(e) => set({ geminiModel: e.target.value })} />
+              ) : (
+                <input className="field" value={form.openaiModel} onChange={(e) => set({ openaiModel: e.target.value })} />
+              )}
+            </label>
+            <AiCheck label="Test online AI" check={backend.onlineAiStatus} />
+          </>
+        )}
         <label className="block">
           Speech model
           <select className="field" value={form.whisperModel} onChange={(e) => set({ whisperModel: e.target.value as Settings["whisperModel"] })}>
@@ -148,7 +178,8 @@ export default function SettingsPage() {
   );
 }
 
-function LocalAiCheck() {
+/** Tests what is saved, so save changes first. */
+function AiCheck({ label, check }: { label: string; check: () => Promise<string> }) {
   const [result, setResult] = useState("");
 
   return (
@@ -158,10 +189,10 @@ function LocalAiCheck() {
         className="btn"
         onClick={() => {
           setResult("Checking…");
-          backend.localAiStatus().then(setResult).catch((e) => setResult(String(e)));
+          check().then(setResult).catch((e) => setResult(String(e)));
         }}
       >
-        Test local AI
+        {label}
       </button>
       {result && <p className="text-white/60">{result}</p>}
     </div>
