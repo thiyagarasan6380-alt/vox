@@ -19,7 +19,7 @@ export default function Dashboard() {
     ["Version", info.version],
     ["System", `${info.os} (${info.session})`],
     ["Shortcut", `${settings.shortcut}: ${shortcut.message}`],
-    ["AI mode", `${settings.aiMode} (not connected yet)`],
+    ["AI mode", settings.aiMode === "online" ? "online (not connected yet)" : `${settings.aiMode} (Ollama)`],
     ["Local model", settings.ollamaModel],
     ["Microphone", settings.microphone ? "Chosen in Settings" : "System default"],
     ["Recent conversations", "None"],

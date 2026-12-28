@@ -217,3 +217,15 @@ fn clear_data(app: &AppHandle, state: &AppState) -> Result<ShortcutStatus, Strin
         None => Ok(status),
     }
 }
+
+/// Whether the saved local model can be used.
+#[tauri::command]
+pub async fn local_ai_status(state: tauri::State<'_, AppState>) -> Result<String, String> {
+    let settings = state
+        .db
+        .lock()
+        .map_err(|e| e.to_string())?
+        .load_settings()
+        .map_err(|e| e.to_string())?;
+    crate::ai::status(&settings.ollama_url, &settings.ollama_model).await
+}

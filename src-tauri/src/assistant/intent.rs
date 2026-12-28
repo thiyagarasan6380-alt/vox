@@ -1,4 +1,4 @@
-//! Understands simple English commands without AI. Step 10 adds free-form language.
+//! Understands simple English commands without AI. Other wording goes to `ai`.
 use crate::security::permissions::Action;
 
 /// What was asked about a file or folder, before any name has been looked up.

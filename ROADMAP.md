@@ -11,7 +11,7 @@
 | 7 | Whisper speech recognition | Done |
 | 8 | Permission system and confirmations | Done |
 | 9 | App, file and system tools | Done. Window controls are not possible on Wayland |
-| 10 | Ollama and natural-language commands | |
+| 10 | Ollama and natural-language commands | Built; test with a real model |
 | 11 | Gemini and OpenAI, provider modes | |
 | 12 | Piper voice replies | |
 | 13 | Dashboard, history, privacy controls | |

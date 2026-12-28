@@ -80,6 +80,7 @@ export default function SettingsPage() {
           Local model
           <input className="field" value={form.ollamaModel} onChange={(e) => set({ ollamaModel: e.target.value })} />
         </label>
+        <LocalAiCheck />
         <label className="block">
           Speech model
           <select className="field" value={form.whisperModel} onChange={(e) => set({ whisperModel: e.target.value as Settings["whisperModel"] })}>
@@ -143,6 +144,26 @@ export default function SettingsPage() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+function LocalAiCheck() {
+  const [result, setResult] = useState("");
+
+  return (
+    <div className="space-y-1">
+      <button
+        type="button"
+        className="btn"
+        onClick={() => {
+          setResult("Checking…");
+          backend.localAiStatus().then(setResult).catch((e) => setResult(String(e)));
+        }}
+      >
+        Test local AI
+      </button>
+      {result && <p className="text-white/60">{result}</p>}
     </div>
   );
 }

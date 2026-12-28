@@ -34,6 +34,12 @@ Open VOX, go to Settings and press **Set up Ubuntu shortcut**. It adds one GNOME
 that runs `vox --activate`. Set it up from the installed app, not a temporary dev build, or set it
 up again after moving the app. **Clear all data** removes it.
 
+## Local AI (optional)
+
+Exact commands work without it. For freer wording, install [Ollama](https://ollama.com/download),
+run `ollama pull qwen2.5:1.5b`, then press **Test local AI** in Settings. The model only chooses
+from VOX's fixed list of actions, and it runs on this computer.
+
 ## Uninstall
 
 Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppImage).

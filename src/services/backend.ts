@@ -58,6 +58,7 @@ export const backend = {
   startListening: () => invoke<void>("start_listening"),
   stopListening: () => invoke<void>("stop_listening"),
   speechModelStatus: (model: SpeechModel) => invoke<ModelStatus>("speech_model_status", { model }),
+  localAiStatus: () => invoke<string>("local_ai_status"),
   downloadSpeechModel: (model: SpeechModel) => invoke<void>("download_speech_model", { model }),
   deleteSpeechModel: (model: SpeechModel) => invoke<void>("delete_speech_model", { model }),
   getSettings: () => invoke<Settings>("get_settings"),

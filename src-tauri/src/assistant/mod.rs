@@ -1,8 +1,10 @@
 //! Background lifecycle: showing, hiding, tray and activation shortcut.
 use crate::{
+    ai::{self, Understood},
     audio::{self, Event, Outcome, Recorder},
     automation::{self, files},
     commands::AppState,
+    config::AiMode,
     platform::{self, ShortcutMethod, ShortcutStatus},
     security::permissions::{Action, Decision, Gate, Prompt},
     speech::{engine, model::ModelStore},
@@ -55,6 +57,9 @@ pub fn listen(app: &AppHandle) {
     let folders = settings.approved_folders.clone();
     let handle = app.clone();
     let language = settings.language.code();
+    // Online mode never sends text anywhere yet: that is step 11.
+    let local_ai = (settings.ai_mode != AiMode::Online)
+        .then(|| (settings.ollama_url.clone(), settings.ollama_model.clone()));
     let finish = move |samples: Vec<f32>| {
         if !model.is_file() {
             let recorded = audio::summary(&samples);
@@ -67,10 +72,13 @@ pub fn listen(app: &AppHandle) {
             Ok(text) if text.is_empty() => Outcome::message("No words were recognised. Try again."),
             Ok(text) => {
                 let seconds = started.elapsed().as_secs_f32();
-                if intent::parse(&text) == Some(Action::TakeScreenshot) {
-                    hide_for_capture(&handle);
-                }
-                let (result, confirm) = command(&handle.state::<Gate>(), &text, &folders);
+                let (result, confirm) = command(
+                    &handle.state::<Gate>(),
+                    &text,
+                    &folders,
+                    local_ai.as_ref(),
+                    || hide_for_capture(&handle),
+                );
                 Outcome {
                     message: format!("{result} (heard in {seconds:.1} s)"),
                     transcript: Some(text),
@@ -99,18 +107,24 @@ fn hide_for_capture(app: &AppHandle) {
     }
 }
 
-/// Runs what was said, if it is a known command. Returns a report, and a question if the
+/// Runs what was said, if it can be understood. Returns a report, and a question if the
 /// action needs the user's click first.
-fn command(gate: &Gate, text: &str, folders: &[PathBuf]) -> (String, Option<Prompt>) {
-    let planned = if let Some(request) = intent::parse_file(text) {
-        files::plan(request, folders)
-    } else if let Some(action) = intent::parse(text) {
-        Ok(files::Plan::Act(automation::resolve(action)))
-    } else {
-        Err(intent::unsupported(text)
-            .unwrap_or("Not a command I know yet. Try \"open Firefox\" or \"volume up\".")
-            .to_string())
-    };
+fn command(
+    gate: &Gate,
+    text: &str,
+    folders: &[PathBuf],
+    local_ai: Option<&(String, String)>,
+    before_capture: impl Fn(),
+) -> (String, Option<Prompt>) {
+    let planned = understand(text, local_ai).and_then(|understood| match understood {
+        Understood::File(request) => files::plan(request, folders),
+        Understood::Do(action) => {
+            if action == Action::TakeScreenshot {
+                before_capture();
+            }
+            Ok(files::Plan::Act(automation::resolve(action)))
+        }
+    });
     let result = planned.and_then(|plan| match plan {
         files::Plan::Reply(reply) => Ok((reply, None)),
         files::Plan::Act(action) => match gate.request(action, folders)? {
@@ -122,6 +136,24 @@ fn command(gate: &Gate, text: &str, folders: &[PathBuf]) -> (String, Option<Prom
         },
     });
     result.unwrap_or_else(|message| (message, None))
+}
+
+/// Exact commands are matched first, instantly. Only other wording goes to the local model.
+fn understand(text: &str, local_ai: Option<&(String, String)>) -> Result<Understood, String> {
+    if let Some(request) = intent::parse_file(text) {
+        return Ok(Understood::File(request));
+    }
+    if let Some(action) = intent::parse(text) {
+        return Ok(Understood::Do(action));
+    }
+    if let Some(reason) = intent::unsupported(text) {
+        return Err(reason.into());
+    }
+    let unknown = "Not a command I know yet. Try \"open Firefox\" or \"volume up\".";
+    let Some((url, model)) = local_ai else {
+        return Err(unknown.into());
+    };
+    tauri::async_runtime::block_on(ai::understand(url, model, text))?.ok_or_else(|| unknown.into())
 }
 
 /// Registers the shortcut with the method that works on this desktop.
