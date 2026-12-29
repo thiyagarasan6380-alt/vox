@@ -13,6 +13,7 @@ pub mod intent;
 
 use std::{
     path::PathBuf,
+    sync::Mutex,
     time::{Duration, Instant},
 };
 use tauri::{
@@ -111,19 +112,29 @@ fn command(
     ai_setup: &ai::Setup,
     before_capture: impl Fn(),
 ) -> (String, Option<Prompt>) {
+    let mut note = None;
     let planned = understand(text, ai_setup).and_then(|understood| match understood {
         Understood::File(request) => files::plan(request, folders),
         Understood::Do(action) => {
             if action == Action::TakeScreenshot {
                 before_capture();
             }
-            Ok(files::Plan::Act(automation::resolve(action)))
+            let action = automation::resolve(action);
+            let searched = action.clone();
+            let action = intent::follow_up(action, text, recently_on_youtube());
+            if action != searched {
+                note = Some("Searching YouTube, because you just opened it.");
+            }
+            Ok(files::Plan::Act(action))
         }
     });
     let result = planned.and_then(|plan| match plan {
         files::Plan::Reply(reply) => Ok((reply, None)),
-        files::Plan::Act(action) => match gate.request(action, folders)? {
-            Decision::Run(approved) => Ok((automation::run(approved)?, None)),
+        files::Plan::Act(action) => match gate.request(remember(action), folders)? {
+            Decision::Run(approved) => {
+                let done = automation::run(approved)?;
+                Ok((note.map_or(done, String::from), None))
+            }
             Decision::Ask { id, summary } => Ok((
                 "Waiting for your confirmation.".into(),
                 Some(Prompt { id, summary }),
@@ -131,6 +142,32 @@ fn command(
         },
     });
     result.unwrap_or_else(|message| (message, None))
+}
+
+/// When VOX last opened YouTube. Kept in memory only: VOX cannot see the browser's tabs.
+static YOUTUBE_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
+const FOLLOW_UP: Duration = Duration::from_secs(10 * 60);
+
+fn recently_on_youtube() -> bool {
+    YOUTUBE_SINCE
+        .lock()
+        .is_ok_and(|since| since.is_some_and(|at| at.elapsed() < FOLLOW_UP))
+}
+
+/// Opening another website or app means the user has moved on from YouTube.
+fn remember(action: Action) -> Action {
+    if let Ok(mut since) = YOUTUBE_SINCE.lock() {
+        match &action {
+            Action::OpenUrl(url) => {
+                *since = url
+                    .starts_with("https://www.youtube.com")
+                    .then(Instant::now);
+            }
+            Action::OpenApp(_) => *since = None,
+            _ => {}
+        }
+    }
+    action
 }
 
 /// Exact commands are matched first, instantly. Only other wording goes to a model.

@@ -219,6 +219,20 @@ fn loudness(words: &[&str]) -> Option<bool> {
     }
 }
 
+/// A plain "search for ..." right after opening YouTube means search YouTube. Saying
+/// "Google" still searches Google.
+pub fn follow_up(action: Action, text: &str, on_youtube: bool) -> Action {
+    match action {
+        Action::OpenUrl(url) if on_youtube && !text.to_lowercase().contains("google") => {
+            Action::OpenUrl(match url.strip_prefix(GOOGLE) {
+                Some(query) => format!("{YOUTUBE}{query}"),
+                None => url,
+            })
+        }
+        other => other,
+    }
+}
+
 const GOOGLE: &str = "https://www.google.com/search?q=";
 const YOUTUBE: &str = "https://www.youtube.com/results?search_query=";
 
@@ -366,6 +380,19 @@ mod tests {
         assert!(unsupported("Minimize the window.").is_some());
         assert!(unsupported("Close this window").is_some());
         assert!(unsupported("open firefox").is_none() && unsupported("").is_none());
+    }
+
+    #[test]
+    fn a_search_after_youtube_stays_on_youtube() {
+        let next = |text: &str, on| follow_up(parse(text).unwrap(), text, on);
+        let youtube = parse("search youtube for Java tutorial").unwrap();
+        assert_eq!(next("Search Java tutorial", true), youtube);
+        assert_ne!(next("Search Java tutorial", false), youtube);
+        assert_ne!(next("Google Java tutorial", true), youtube);
+        assert_eq!(
+            next("open github.com", true),
+            parse("open github.com").unwrap()
+        );
     }
 
     #[test]
