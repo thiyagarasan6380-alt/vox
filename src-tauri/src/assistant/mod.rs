@@ -12,6 +12,7 @@ use crate::{
     speech::{engine, model::ModelStore, tts::Speaker},
 };
 pub mod intent;
+use intent::NoteRequest;
 
 use std::{
     path::PathBuf,
@@ -64,6 +65,7 @@ pub fn listen(app: &AppHandle) {
     let ai_setup = ai_setup(&settings);
     let save_history = settings.save_history;
     let finish = move |samples: Vec<f32>| {
+        let mut ai_setup = ai_setup;
         if !model.is_file() {
             let recorded = audio::summary(&samples);
             return Outcome::message(format!(
@@ -76,14 +78,20 @@ pub fn listen(app: &AppHandle) {
             Ok(text) => {
                 let seconds = started.elapsed().as_secs_f32();
                 let mut source = "Built-in";
-                let (result, confirm) = command(
-                    &handle.state::<Gate>(),
-                    &text,
-                    &folders,
-                    &ai_setup,
-                    &mut source,
-                    || hide_for_capture(&handle),
-                );
+                let (result, confirm) = match intent::parse_note(&text) {
+                    Some(request) => (notebook(&handle, request), None),
+                    None => {
+                        ai_setup.notes = saved_notes(&handle);
+                        command(
+                            &handle.state::<Gate>(),
+                            &text,
+                            &folders,
+                            &ai_setup,
+                            &mut source,
+                            || hide_for_capture(&handle),
+                        )
+                    }
+                };
                 if save_history {
                     record(&handle, |db| db.add_history(&text, &result, source));
                 }
@@ -271,6 +279,59 @@ fn explain(ai_setup: &ai::Setup, source: &mut &'static str) -> Result<String, St
     answer
 }
 
+fn saved_notes(app: &AppHandle) -> Vec<String> {
+    app.state::<AppState>()
+        .db
+        .lock()
+        .ok()
+        .and_then(|db| db.notes().ok())
+        .map(|notes| notes.into_iter().map(|n| n.text).collect())
+        .unwrap_or_default()
+}
+
+/// Carries out "remember", "what do you remember" and "forget that".
+fn notebook(app: &AppHandle, request: NoteRequest) -> String {
+    let state = app.state::<AppState>();
+    let Ok(db) = state.db.lock() else {
+        return "I could not open my notes.".into();
+    };
+    let done = match request {
+        NoteRequest::Save(text) => {
+            let text: String = ai::explain::redact(&text).chars().take(300).collect();
+            db.add_note(&text).map(|saved| {
+                if saved {
+                    format!("Noted: {text}")
+                } else {
+                    "My notes are full. Delete some on the Dashboard.".into()
+                }
+            })
+        }
+        NoteRequest::Recall => db.notes().map(|notes| {
+            if notes.is_empty() {
+                return "Nothing yet. Say \"remember that\" followed by what to keep.".into();
+            }
+            let recent: Vec<&str> = notes.iter().take(5).map(|n| n.text.as_str()).collect();
+            format!(
+                "I hold {} notes. The latest: {}.",
+                notes.len(),
+                recent.join(". ")
+            )
+        }),
+        NoteRequest::ForgetLast => db.notes().and_then(|notes| match notes.first() {
+            None => Ok("There is nothing to forget.".into()),
+            Some(note) => db.delete_note(note.id).map(|()| {
+                // Earlier answers may still mention it.
+                ai::chat::forget();
+                format!("Forgotten: {}", note.text)
+            }),
+        }),
+    };
+    done.unwrap_or_else(|e| {
+        eprintln!("notes: {e}");
+        "I could not update my notes.".into()
+    })
+}
+
 /// History is a convenience: a failure to write it never fails the command.
 pub fn record(app: &AppHandle, write: impl FnOnce(&Database) -> rusqlite::Result<()>) {
     if let Ok(db) = app.state::<AppState>().db.lock() {
@@ -287,6 +348,8 @@ fn ai_setup(settings: &Settings) -> ai::Setup {
         local: (settings.ai_mode != AiMode::Online)
             .then(|| (settings.ollama_url.clone(), settings.ollama_model.clone())),
         online: (settings.ai_mode != AiMode::Local).then(|| (provider, model.to_string())),
+        notes: Vec::new(),
+        share_notes: settings.share_notes_online,
     }
 }
 

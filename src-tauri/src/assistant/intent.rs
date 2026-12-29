@@ -201,6 +201,45 @@ pub fn asks_to_explain(text: &str) -> bool {
             .all(|w| EXPECTED.split_whitespace().any(|e| e == w))
 }
 
+#[derive(Debug, PartialEq)]
+pub enum NoteRequest {
+    Save(String),
+    Recall,
+    ForgetLast,
+}
+
+/// Notes are saved only on these explicit words, never guessed from conversation.
+pub fn parse_note(text: &str) -> Option<NoteRequest> {
+    let (words, spoken) = normalize(text);
+    let said = words.join(" ");
+    match said.as_str() {
+        "what do you remember"
+        | "what do you remember about me"
+        | "what am i working on"
+        | "what are my projects"
+        | "what have i learned"
+        | "show my notes"
+        | "read my notes" => return Some(NoteRequest::Recall),
+        "forget that" | "forget the last note" | "delete the last note" => {
+            return Some(NoteRequest::ForgetLast)
+        }
+        _ => {}
+    }
+    let lead = [
+        "remember that",
+        "remember",
+        "make a note that",
+        "make a note",
+        "take a note that",
+        "take a note",
+        "note that",
+    ]
+    .iter()
+    .find(|lead| said.starts_with(&format!("{lead} ")))?;
+    let rest = spoken[lead.split(' ').count()..].join(" ");
+    Some(NoteRequest::Save(rest))
+}
+
 /// Requests Ubuntu does not allow, so the user gets a reason instead of "unknown command".
 pub fn unsupported(text: &str) -> Option<&'static str> {
     let (words, _) = normalize(text);
@@ -511,6 +550,29 @@ mod tests {
             "",
         ] {
             assert!(!asks_to_explain(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn saves_notes_only_on_explicit_words() {
+        use NoteRequest::*;
+        assert_eq!(
+            parse_note("Ultron, remember that I am learning Rust ownership."),
+            Some(Save("I am learning Rust ownership".into()))
+        );
+        assert_eq!(
+            parse_note("Make a note the project is VOX"),
+            Some(Save("the project is VOX".into()))
+        );
+        assert_eq!(parse_note("What am I working on?"), Some(Recall));
+        assert_eq!(parse_note("Forget that."), Some(ForgetLast));
+        for no in [
+            "remember",
+            "do you remember my name",
+            "I remember that day",
+            "",
+        ] {
+            assert_eq!(parse_note(no), None, "{no}");
         }
     }
 

@@ -100,6 +100,10 @@ pub struct Setup {
     pub local: Option<(String, String)>,
     /// Online provider and model.
     pub online: Option<(Provider, String)>,
+    /// What the user asked to have remembered, newest first.
+    pub notes: Vec<String>,
+    /// Notes go to the online provider only if the user turned this on.
+    pub share_notes: bool,
 }
 
 /// What was meant by words that are not a built-in command.

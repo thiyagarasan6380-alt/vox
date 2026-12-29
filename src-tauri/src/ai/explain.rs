@@ -23,7 +23,15 @@ pub async fn explain(
             "The clipboard is empty. Copy the error first (Ctrl+Shift+C in a terminal).".into(),
         );
     }
-    let answer = chat::ask(setup, INSTRUCTIONS, &[], &text, 500, sent_online).await?;
+    let answer = chat::ask(
+        setup,
+        [INSTRUCTIONS, INSTRUCTIONS],
+        &[],
+        &text,
+        500,
+        sent_online,
+    )
+    .await?;
     let answer = tidy(&answer);
     if answer.is_empty() {
         return Err("The model had nothing to say. Try again.".into());
@@ -41,7 +49,7 @@ fn prepare(copied: &str) -> String {
 }
 
 /// Best effort only: it cannot recognise every secret, and the user is told so.
-fn redact(text: &str) -> String {
+pub fn redact(text: &str) -> String {
     const NAMES: [&str; 8] = [
         "password",
         "passwd",

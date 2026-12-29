@@ -87,6 +87,13 @@ Copy the error (Ctrl+Shift+C in a terminal) and say **"explain this error"**. Ul
 clipboard only then. It removes lines that look like passwords or keys, but cannot catch every
 secret. In Hybrid and Online modes the text is sent to the provider. Nothing is run for you.
 
+## Notes
+
+Say **"remember that ..."**, **"what am I working on"** or **"forget that"**. Notes stay in a
+local database and are listed on the Dashboard. The local model can use them in conversation;
+they go to an online provider only if you tick that box in Settings. Ultron saves nothing you
+did not ask it to remember.
+
 ## Uninstall
 
 Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppImage).

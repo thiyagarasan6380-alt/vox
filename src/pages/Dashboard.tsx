@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import ConfirmDialog from "../components/ConfirmDialog";
-import { AppInfo, backend, HistoryEntry, ListeningStatus, Microphone, Prompt, Settings, ShortcutStatus, SystemStats } from "../services/backend";
+import { AppInfo, backend, HistoryEntry, ListeningStatus, Microphone, Note, Prompt, Settings, ShortcutStatus, SystemStats } from "../services/backend";
 
 /** The database stores UTC; show the user's own time. */
 const localTime = (utc: string) =>
@@ -42,6 +42,34 @@ function SystemLoad() {
           </div>
         </div>
       ))}
+    </section>
+  );
+}
+
+function Notes() {
+  const [notes, setNotes] = useState<Note[]>([]);
+  const load = () => void backend.listNotes().then(setNotes).catch(console.error);
+
+  useEffect(() => {
+    load();
+    const stop = listen("vox://listening", load);
+    return () => void stop.then((s) => s());
+  }, []);
+
+  return (
+    <section className="card space-y-3">
+      <h2 className="font-semibold">What Ultron remembers</h2>
+      {notes.length === 0 && <p className="text-white/50">Say "remember that …" to add a note.</p>}
+      <ul className="space-y-2">
+        {notes.map((note) => (
+          <li key={note.id} className="flex items-start justify-between gap-3 border-t border-white/10 pt-2">
+            <span className="select-text break-words">{note.text}</span>
+            <button className="text-xs text-red-300" onClick={() => void backend.deleteNote(note.id).then(load).catch(console.error)}>
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -110,6 +138,8 @@ export default function Dashboard({ status }: { status: ListeningStatus }) {
           </div>
         ))}
       </dl>
+
+      <Notes />
 
       <section className="card space-y-3">
         <div className="flex items-center justify-between">

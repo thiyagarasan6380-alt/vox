@@ -1,5 +1,5 @@
 //! The only functions the React UI can call. All are async, so they stay off the UI thread.
-use crate::database::Entry;
+use crate::database::{Entry, Note};
 use crate::monitor::{self, Stats};
 use crate::{
     assistant,
@@ -287,4 +287,17 @@ pub async fn system_stats() -> Result<Stats, String> {
     tauri::async_runtime::spawn_blocking(|| monitor::read(assistant::home_folder().as_deref()))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn list_notes(state: State<'_, AppState>) -> Result<Vec<Note>, String> {
+    lock(&state.db)?.notes().map_err(storage)
+}
+
+/// From the Delete button beside one note.
+#[tauri::command]
+pub async fn delete_note(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    lock(&state.db)?.delete_note(id).map_err(storage)?;
+    crate::ai::chat::forget();
+    Ok(())
 }

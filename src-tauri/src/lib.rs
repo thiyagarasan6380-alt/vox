@@ -102,6 +102,8 @@ pub fn run() {
             commands::list_history,
             commands::request_clear_history,
             commands::system_stats,
+            commands::list_notes,
+            commands::delete_note,
         ])
         .run(tauri::generate_context!())
         .expect("Ultron could not start");

@@ -109,6 +109,10 @@ export default function SettingsPage() {
               )}
             </label>
             <AiCheck label="Test online AI" check={backend.onlineAiStatus} />
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={form.shareNotesOnline} onChange={(e) => set({ shareNotesOnline: e.target.checked })} />
+              Send my remembered notes with online conversation
+            </label>
           </>
         )}
         <label className="block">

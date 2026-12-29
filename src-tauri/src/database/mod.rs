@@ -5,6 +5,18 @@ use std::{error::Error, path::Path};
 
 /// Older entries are dropped beyond this.
 const KEEP: i64 = 200;
+/// The user's notes are never dropped silently; saving fails when full.
+const MAX_NOTES: i64 = 200;
+
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Note {
+    pub id: i64,
+    pub text: String,
+    /// UTC, as `YYYY-MM-DD HH:MM:SS`.
+    pub created_at: String,
+}
+
 pub const WAITING: &str = "Waiting for your confirmation.";
 
 #[derive(Debug, serde::Serialize)]
@@ -39,6 +51,11 @@ impl Database {
                  heard TEXT NOT NULL,
                  result TEXT NOT NULL,
                  source TEXT NOT NULL,
+                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+             );
+             CREATE TABLE IF NOT EXISTS notes (
+                 id INTEGER PRIMARY KEY,
+                 text TEXT NOT NULL,
                  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
              );",
         )?;
@@ -111,9 +128,38 @@ impl Database {
         self.0.execute_batch("DELETE FROM history;")
     }
 
+    /// `Ok(false)` means the notebook is full.
+    pub fn add_note(&self, text: &str) -> rusqlite::Result<bool> {
+        let added = self.0.execute(
+            "INSERT INTO notes (text) SELECT ?1 WHERE (SELECT count(*) FROM notes) < ?2",
+            rusqlite::params![text, MAX_NOTES],
+        )?;
+        Ok(added == 1)
+    }
+
+    /// Newest first.
+    pub fn notes(&self) -> rusqlite::Result<Vec<Note>> {
+        let mut query = self
+            .0
+            .prepare("SELECT id, text, created_at FROM notes ORDER BY id DESC")?;
+        let rows = query.query_map([], |r| {
+            Ok(Note {
+                id: r.get(0)?,
+                text: r.get(1)?,
+                created_at: r.get(2)?,
+            })
+        })?;
+        rows.collect()
+    }
+
+    pub fn delete_note(&self, id: i64) -> rusqlite::Result<()> {
+        self.0.execute("DELETE FROM notes WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
     pub fn clear(&self) -> rusqlite::Result<()> {
         self.0
-            .execute_batch("DELETE FROM settings; DELETE FROM history;")
+            .execute_batch("DELETE FROM settings; DELETE FROM history; DELETE FROM notes;")
     }
 }
 
@@ -149,5 +195,21 @@ mod tests {
         assert_eq!(all[0].result, "Cancelled.");
         db.clear_history().unwrap();
         assert!(db.history().unwrap().is_empty());
+    }
+
+    #[test]
+    fn keeps_notes_until_they_are_deleted() {
+        let db = Database::init(Connection::open_in_memory().unwrap()).unwrap();
+        assert!(db.add_note("first").unwrap());
+        assert!(db.add_note("second").unwrap());
+        let newest = db.notes().unwrap()[0].id;
+        db.delete_note(newest).unwrap();
+        assert_eq!(db.notes().unwrap()[0].text, "first");
+        for _ in 1..MAX_NOTES {
+            db.add_note("more").unwrap();
+        }
+        assert!(!db.add_note("too many").unwrap());
+        db.clear().unwrap();
+        assert!(db.notes().unwrap().is_empty());
     }
 }

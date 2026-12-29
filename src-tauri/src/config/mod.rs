@@ -79,6 +79,8 @@ pub struct Settings {
     /// Keep a list of commands on this computer.
     pub save_history: bool,
     pub start_at_login: bool,
+    /// Include remembered notes in online conversation.
+    pub share_notes_online: bool,
     pub language: Language,
     /// The only places where Ultron may create, open, move or delete files.
     pub approved_folders: Vec<PathBuf>,
@@ -100,6 +102,7 @@ impl Default for Settings {
             voice_replies: false,
             save_history: true,
             start_at_login: false,
+            share_notes_online: false,
             language: Language::En,
             approved_folders: default_folders(),
             microphone: None,

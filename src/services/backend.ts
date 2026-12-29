@@ -15,6 +15,7 @@ export interface Settings {
   voiceReplies: boolean;
   saveHistory: boolean;
   startAtLogin: boolean;
+  shareNotesOnline: boolean;
   whisperModel: "tiny" | "base" | "small";
   microphone: string | null;
   approvedFolders: string[];
@@ -52,6 +53,12 @@ export interface SystemStats {
   diskTotal: number;
 }
 
+export interface Note {
+  id: number;
+  text: string;
+  createdAt: string;
+}
+
 export interface ModelStatus {
   installed: boolean;
   downloading: boolean;
@@ -83,6 +90,8 @@ export const backend = {
   speechModelStatus: (model: SpeechModel) => invoke<ModelStatus>("speech_model_status", { model }),
   localAiStatus: () => invoke<string>("local_ai_status"),
   onlineAiStatus: () => invoke<string>("online_ai_status"),
+  listNotes: () => invoke<Note[]>("list_notes"),
+  deleteNote: (id: number) => invoke<void>("delete_note", { id }),
   systemStats: () => invoke<SystemStats>("system_stats"),
   listHistory: () => invoke<HistoryEntry[]>("list_history"),
   requestClearHistory: () => invoke<Prompt>("request_clear_history"),
