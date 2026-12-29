@@ -1,4 +1,4 @@
-//! Microphone capture. A stream exists only while VOX is listening, and audio stays in memory.
+//! Microphone capture. A stream exists only while Ultron is listening, and audio stays in memory.
 use crate::security::permissions::Prompt;
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},

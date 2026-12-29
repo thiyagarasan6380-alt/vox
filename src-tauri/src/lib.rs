@@ -1,4 +1,4 @@
-//! VOX core. Modules marked "not implemented" are reserved for later roadmap steps.
+//! Ultron core. Modules marked "not implemented" are reserved for later roadmap steps.
 mod ai;
 mod assistant;
 mod audio;
@@ -102,5 +102,5 @@ pub fn run() {
             commands::request_clear_history,
         ])
         .run(tauri::generate_context!())
-        .expect("VOX could not start");
+        .expect("Ultron could not start");
 }

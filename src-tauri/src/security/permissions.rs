@@ -14,7 +14,7 @@ const RUNNABLE: [&str; 11] = [
     "appimage", "bat", "cmd", "deb", "desktop", "exe", "jar", "msi", "ps1", "py", "sh",
 ];
 
-/// Everything VOX is able to ask for. Step 9 adds the code that carries these out.
+/// Everything Ultron is able to ask for. Step 9 adds the code that carries these out.
 #[derive(Clone, Debug, PartialEq)]
 #[allow(dead_code)] // Shutdown has no voice command yet.
 pub enum Action {
@@ -140,7 +140,9 @@ fn confirmation(action: &Action) -> Option<String> {
             format!("{} can run a program. Open it?", path.display())
         }
         Action::Shutdown => "Shut down this computer?".into(),
-        Action::ClearData => "Delete all VOX settings, history, speech models and API keys?".into(),
+        Action::ClearData => {
+            "Delete all Ultron settings, history, speech models and API keys?".into()
+        }
         Action::ClearHistory => "Delete the whole command history?".into(),
         _ => return None,
     })
@@ -163,7 +165,7 @@ fn validate(action: &Action, folders: &[PathBuf]) -> Result<(), String> {
             // A link named like a document may lead to a program.
             match path.canonicalize() {
                 Ok(real) if is_runnable(&real) && !is_runnable(path) => {
-                    Err("That file is a link to a program, so VOX will not open it.".into())
+                    Err("That file is a link to a program, so Ultron will not open it.".into())
                 }
                 _ => Ok(()),
             }
@@ -192,7 +194,7 @@ fn app_name(name: &str) -> Result<(), String> {
 }
 
 fn web_address(url: &str) -> Result<(), String> {
-    let refused = || Err("VOX only opens ordinary http and https web addresses.".to_string());
+    let refused = || Err("Ultron only opens ordinary http and https web addresses.".to_string());
     let Some(rest) = url
         .strip_prefix("https://")
         .or_else(|| url.strip_prefix("http://"))
@@ -214,7 +216,7 @@ fn web_address(url: &str) -> Result<(), String> {
 fn inside(path: &Path, folders: &[PathBuf]) -> Result<(), String> {
     let refused = || {
         Err(format!(
-            "{} is outside the folders VOX is allowed to use.",
+            "{} is outside the folders Ultron is allowed to use.",
             path.display()
         ))
     };

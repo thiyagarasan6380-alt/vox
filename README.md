@@ -72,6 +72,15 @@ there, or turn off **Keep command history** in Settings.
 Tick **Start VOX when I log in** to start it hidden in the tray (Ubuntu only). Every push to
 GitHub builds the installers; download them from the run's **Artifacts** section under Actions.
 
+## Conversation
+
+With an AI mode set up, anything that is not a command gets a spoken-style answer from Ultron
+(named VOX in the package and program). A reply never runs anything. The last few turns stay in
+memory only. In Hybrid and Online modes conversation is sent to the provider.
+
+For a male voice, download `en_US-ryan-medium` with the Piper command above; it is used when
+present.
+
 ## Uninstall
 
 Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppImage).

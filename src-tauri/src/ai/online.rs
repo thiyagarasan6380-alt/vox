@@ -1,6 +1,6 @@
 //! Gemini and OpenAI. Only the words of a command are sent, never audio or files.
 //! The model picks from the same fixed list as the local one.
-use super::{schema, INSTRUCTIONS};
+use super::{chat::messages, schema, INSTRUCTIONS};
 use crate::security::{self, Provider};
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -15,6 +15,18 @@ fn name(provider: Provider) -> &'static str {
     }
 }
 
+fn key_for(provider: Provider) -> Result<String, String> {
+    security::get_key(provider)?
+        .ok_or_else(|| format!("Add your {} key in Settings first.", name(provider)))
+}
+
+fn base(provider: Provider) -> &'static str {
+    match provider {
+        Provider::Gemini => GEMINI,
+        Provider::OpenAi => OPENAI,
+    }
+}
+
 /// The model's JSON answer to one command.
 pub(super) async fn ask(
     provider: Provider,
@@ -22,47 +34,75 @@ pub(super) async fn ask(
     text: &str,
     sent: &mut bool,
 ) -> Result<String, String> {
-    let key = security::get_key(provider)?
-        .ok_or_else(|| format!("Add your {} key in Settings first.", name(provider)))?;
-    let base = match provider {
-        Provider::Gemini => GEMINI,
-        Provider::OpenAi => OPENAI,
-    };
+    let key = key_for(provider)?;
+    let request = request(provider, model, INSTRUCTIONS, &[], text, Some(schema()));
     // Set before sending: a failed request may still have delivered the words.
     *sent = true;
-    send(provider, base, &key, model, text).await
+    send(provider, base(provider), &key, model, request).await
 }
 
-fn request(provider: Provider, model: &str, text: &str) -> (String, Value) {
+/// A spoken-style answer, with the recent turns for context.
+pub(super) async fn chat(
+    provider: Provider,
+    model: &str,
+    system: &str,
+    past: &[(String, String)],
+    text: &str,
+    sent: &mut bool,
+) -> Result<String, String> {
+    let key = key_for(provider)?;
+    let request = request(provider, model, system, past, text, None);
+    *sent = true;
+    send(provider, base(provider), &key, model, request).await
+}
+
+/// `shape` asks for JSON of that form; without it the answer is ordinary text.
+fn request(
+    provider: Provider,
+    model: &str,
+    system: &str,
+    past: &[(String, String)],
+    text: &str,
+    shape: Option<Value>,
+) -> (String, Value) {
     match provider {
-        Provider::Gemini => (
-            format!("/v1beta/models/{model}:generateContent"),
-            json!({
-                "systemInstruction": { "parts": [{ "text": INSTRUCTIONS }] },
-                "contents": [{ "role": "user", "parts": [{ "text": text }] }],
-                "generationConfig": {
+        Provider::Gemini => {
+            let turn =
+                |role: &str, words: &str| json!({ "role": role, "parts": [{ "text": words }] });
+            let mut contents = Vec::new();
+            for (asked, answered) in past {
+                contents.push(turn("user", asked));
+                contents.push(turn("model", answered));
+            }
+            contents.push(turn("user", text));
+            let mut body = json!({
+                "systemInstruction": { "parts": [{ "text": system }] },
+                "contents": contents
+            });
+            if let Some(schema) = shape {
+                body["generationConfig"] = json!({
                     "responseFormat": {
-                        "text": { "mimeType": "APPLICATION_JSON", "schema": schema() }
+                        "text": { "mimeType": "APPLICATION_JSON", "schema": schema }
                     }
-                }
-            }),
-        ),
-        Provider::OpenAi => (
-            "/v1/chat/completions".into(),
-            json!({
+                });
+            }
+            (format!("/v1beta/models/{model}:generateContent"), body)
+        }
+        Provider::OpenAi => {
+            let mut body = json!({
                 "model": model,
                 // Do not keep the request in the account's stored completions.
                 "store": false,
-                "messages": [
-                    { "role": "system", "content": INSTRUCTIONS },
-                    { "role": "user", "content": text }
-                ],
-                "response_format": {
+                "messages": messages(system, past, text)
+            });
+            if let Some(schema) = shape {
+                body["response_format"] = json!({
                     "type": "json_schema",
-                    "json_schema": { "name": "command", "strict": true, "schema": schema() }
-                }
-            }),
-        ),
+                    "json_schema": { "name": "command", "strict": true, "schema": schema }
+                });
+            }
+            ("/v1/chat/completions".into(), body)
+        }
     }
 }
 
@@ -86,10 +126,9 @@ async fn send(
     base: &str,
     key: &str,
     model: &str,
-    text: &str,
+    (path, body): (String, Value),
 ) -> Result<String, String> {
     let who = name(provider);
-    let (path, body) = request(provider, model, text);
     let client = reqwest::Client::builder()
         // A redirect must never carry the key or the words somewhere else.
         .redirect(reqwest::redirect::Policy::none())
@@ -128,5 +167,5 @@ async fn send(
             }
         });
     }
-    content(provider, &reply).ok_or_else(|| format!("{who} sent an answer VOX could not read."))
+    content(provider, &reply).ok_or_else(|| format!("{who} sent an answer Ultron could not read."))
 }

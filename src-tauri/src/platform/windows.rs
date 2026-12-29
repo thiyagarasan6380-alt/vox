@@ -112,7 +112,7 @@ pub fn change_volume(up: bool) -> Result<(), String> {
 }
 
 pub fn mute(_on: bool) -> Result<(), String> {
-    // Windows only offers a toggle, so VOX cannot promise the requested state.
+    // Windows only offers a toggle, so Ultron cannot promise the requested state.
     press(VK_VOLUME_MUTE);
     Ok(())
 }

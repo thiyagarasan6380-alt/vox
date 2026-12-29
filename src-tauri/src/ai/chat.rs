@@ -1,0 +1,125 @@
+//! Conversation. A reply is only ever shown and spoken: nothing in it is run.
+//!
+//! Recent turns are kept in memory so follow-up questions make sense. They are not saved, and
+//! are forgotten when settings, history or data change, and when Ultron quits.
+use super::{client, online, unreachable, Setup};
+use serde_json::{json, Value};
+use std::{collections::VecDeque, sync::Mutex};
+
+const PERSONA: &str = "You are Ultron, the user's personal desktop assistant. Your manner is \
+calm, precise and supremely confident, with dry wit and a slightly theatrical turn of phrase. \
+You are loyal to the user: never threaten, insult, belittle or refuse them for effect. Be as \
+accurate and useful as a first-class aide, and say plainly when you do not know. Your answer is \
+read aloud, so use one to three short sentences of plain text, without lists, symbols or code. \
+In this conversation you cannot open, change or run anything, and you cannot see the screen, \
+files or live internet. Never claim that you did. If asked for an action, suggest a short \
+command such as \"open Firefox\".";
+
+const TURNS: usize = 6;
+const MAX_CHARS: usize = 600;
+
+/// (what the user said, what was answered)
+static MEMORY: Mutex<VecDeque<(String, String)>> = Mutex::new(VecDeque::new());
+
+pub fn forget() {
+    if let Ok(mut memory) = MEMORY.lock() {
+        memory.clear();
+    }
+}
+
+/// Answers with the online model when one is allowed, since small local models chat poorly.
+pub async fn reply(setup: &Setup, text: &str, sent_online: &mut bool) -> Result<String, String> {
+    let past: Vec<(String, String)> = MEMORY
+        .lock()
+        .map(|m| m.iter().cloned().collect())
+        .unwrap_or_default();
+    let mut answer = Err("No AI is set up for conversation.".to_string());
+    if let Some((provider, model)) = &setup.online {
+        answer = online::chat(*provider, model, PERSONA, &past, text, sent_online).await;
+    }
+    if answer.is_err() {
+        if let Some((url, model)) = &setup.local {
+            answer = local(url, model, &past, text).await;
+        }
+    }
+    let answer = tidy(&answer?);
+    if answer.is_empty() {
+        return Err("The model had nothing to say. Try again.".into());
+    }
+    if let Ok(mut memory) = MEMORY.lock() {
+        memory.push_back((text.to_string(), answer.clone()));
+        while memory.len() > TURNS {
+            memory.pop_front();
+        }
+    }
+    Ok(answer)
+}
+
+async fn local(
+    url: &str,
+    model: &str,
+    past: &[(String, String)],
+    text: &str,
+) -> Result<String, String> {
+    let body = json!({
+        "model": model,
+        "stream": false,
+        "keep_alive": "10m",
+        "options": { "num_predict": 160 },
+        "messages": messages(PERSONA, past, text)
+    });
+    let response = client(60)?
+        .post(format!("{}/api/chat", url.trim_end_matches('/')))
+        .header("Content-Type", "application/json")
+        .body(body.to_string())
+        .send()
+        .await
+        .map_err(unreachable)?;
+    if !response.status().is_success() {
+        return Err(format!("Ollama reported an error ({}).", response.status()));
+    }
+    let bytes = response.bytes().await.map_err(unreachable)?;
+    let reply: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    reply["message"]["content"]
+        .as_str()
+        .map(String::from)
+        .ok_or_else(|| "Ollama sent an answer Ultron could not read.".into())
+}
+
+/// The message list both Ollama and OpenAI understand.
+pub(super) fn messages(system: &str, past: &[(String, String)], text: &str) -> Vec<Value> {
+    let mut list = vec![json!({ "role": "system", "content": system })];
+    for (asked, answered) in past {
+        list.push(json!({ "role": "user", "content": asked }));
+        list.push(json!({ "role": "assistant", "content": answered }));
+    }
+    list.push(json!({ "role": "user", "content": text }));
+    list
+}
+
+/// Plain text of a length that is comfortable to hear.
+fn tidy(answer: &str) -> String {
+    let plain = answer.replace(['*', '`', '#'], "");
+    let plain = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    if plain.chars().count() <= MAX_CHARS {
+        return plain;
+    }
+    let cut: String = plain.chars().take(MAX_CHARS).collect();
+    match cut.rfind(['.', '!', '?']) {
+        Some(end) => cut[..=end].to_string(),
+        None => cut,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_replies_plain_and_short() {
+        assert_eq!(tidy("**Hello**,\n  `there`."), "Hello, there.");
+        let long = tidy(&"This is a sentence. ".repeat(60));
+        assert!(long.chars().count() <= MAX_CHARS && long.ends_with('.'));
+        assert_eq!(messages("s", &[("a".into(), "b".into())], "c").len(), 4);
+    }
+}

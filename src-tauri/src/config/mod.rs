@@ -79,7 +79,7 @@ pub struct Settings {
     pub save_history: bool,
     pub start_at_login: bool,
     pub language: Language,
-    /// The only places where VOX may create, open, move or delete files.
+    /// The only places where Ultron may create, open, move or delete files.
     pub approved_folders: Vec<PathBuf>,
     /// `None` means the system default.
     pub microphone: Option<String>,

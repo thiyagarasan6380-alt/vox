@@ -33,12 +33,12 @@ pub struct AppInfo {
 fn lock<T>(mutex: &Mutex<T>) -> Result<MutexGuard<'_, T>, String> {
     mutex
         .lock()
-        .map_err(|_| "VOX hit an internal error. Please restart it.".to_string())
+        .map_err(|_| "Ultron hit an internal error. Please restart it.".to_string())
 }
 
 fn storage<E: std::fmt::Display>(error: E) -> String {
     eprintln!("database: {error}");
-    "Could not access the VOX database.".into()
+    "Could not access the Ultron database.".into()
 }
 
 #[tauri::command]
@@ -125,6 +125,8 @@ pub async fn save_settings(
         platform::autostart::set(settings.start_at_login)?;
     }
     lock(&state.db)?.save_settings(&settings).map_err(storage)?;
+    // Earlier talk must not follow a change of provider or mode.
+    crate::ai::chat::forget();
     *lock(&state.shortcut)? = status.clone();
     Ok(status)
 }
@@ -164,7 +166,7 @@ pub async fn request_clear_data(gate: State<'_, Gate>) -> Result<Prompt, String>
     match gate.request(Action::ClearData, &[])? {
         Decision::Ask { id, summary } => Ok(Prompt { id, summary }),
         // Refuse rather than run without a question, should the rules ever change.
-        Decision::Run(_) => Err("VOX will not clear data without asking.".into()),
+        Decision::Run(_) => Err("Ultron will not clear data without asking.".into()),
     }
 }
 
@@ -181,6 +183,7 @@ pub async fn confirm_action(
         .and_then(|approved| match approved.action() {
             Action::ClearData => clear_data(&app, &state).map(|_| "All data cleared.".to_string()),
             Action::ClearHistory => lock(&state.db)
+                .inspect(|_| crate::ai::chat::forget())
                 .and_then(|db| db.clear_history().map_err(storage))
                 .map(|()| "History deleted.".to_string()),
             _ => automation::run(approved),
@@ -212,6 +215,7 @@ fn close_question(app: &AppHandle, id: u64, message: &str) {
 fn clear_data(app: &AppHandle, state: &AppState) -> Result<ShortcutStatus, String> {
     app.state::<Recorder>().stop();
     app.state::<Recorder>().forget();
+    crate::ai::chat::forget();
     lock(&state.db)?.clear().map_err(storage)?;
     // Attempt every cleanup, then report the first failure.
     let mut failures: Vec<String> = Provider::ALL
@@ -256,7 +260,7 @@ pub async fn online_ai_status(state: tauri::State<'_, AppState>) -> Result<Strin
 pub async fn test_voice(app: AppHandle) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<crate::speech::tts::Speaker>()
-            .say("Hello, I am VOX. Voice replies are ready.")
+            .say("Ultron online. All systems are at your disposal.")
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -272,6 +276,6 @@ pub async fn list_history(state: State<'_, AppState>) -> Result<Vec<Entry>, Stri
 pub async fn request_clear_history(gate: State<'_, Gate>) -> Result<Prompt, String> {
     match gate.request(Action::ClearHistory, &[])? {
         Decision::Ask { id, summary } => Ok(Prompt { id, summary }),
-        Decision::Run(_) => Err("VOX will not delete history without asking.".into()),
+        Decision::Run(_) => Err("Ultron will not delete history without asking.".into()),
     }
 }

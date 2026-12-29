@@ -24,7 +24,7 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
-/// Whether closing the window keeps VOX running (true only if the tray exists).
+/// Whether closing the window keeps Ultron running (true only if the tray exists).
 pub struct Background(pub bool);
 
 pub fn show(app: &AppHandle) {
@@ -129,7 +129,7 @@ pub fn speak(app: &AppHandle, text: String) {
     }
 }
 
-/// Keeps VOX itself out of the screenshot. The shortcut brings it back.
+/// Keeps Ultron itself out of the screenshot. The shortcut brings it back.
 fn hide_for_capture(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
@@ -150,6 +150,7 @@ fn command(
     let mut note = None;
     let planned = understand(text, ai_setup, source).and_then(|understood| match understood {
         Understood::File(request) => files::plan(request, folders),
+        Understood::Say(words) => Ok(files::Plan::Reply(words)),
         Understood::Do(action) => {
             if action == Action::TakeScreenshot {
                 before_capture();
@@ -176,7 +177,7 @@ fn command(
     result.unwrap_or_else(|message| (message, None))
 }
 
-/// When VOX last opened YouTube. Kept in memory only: VOX cannot see the browser's tabs.
+/// When Ultron last opened YouTube. Kept in memory only: Ultron cannot see the browser's tabs.
 static YOUTUBE_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
 const FOLLOW_UP: Duration = Duration::from_secs(10 * 60);
 
@@ -218,15 +219,25 @@ fn understand(
         return Err(reason.into());
     }
     let unknown = "Not a command I know yet. Try \"open Firefox\" or \"volume up\".";
+    if ai_setup.local.is_none() && ai_setup.online.is_none() {
+        return Err(unknown.into());
+    }
     let mut sent_online = false;
-    let understood =
-        tauri::async_runtime::block_on(ai::interpret(ai_setup, text, &mut sent_online));
+    let understood = tauri::async_runtime::block_on(async {
+        match ai::interpret(ai_setup, text, &mut sent_online).await? {
+            Some(command) => Ok(command),
+            // Not something to do, so answer it.
+            None => ai::chat::reply(ai_setup, text, &mut sent_online)
+                .await
+                .map(Understood::Say),
+        }
+    });
     if sent_online {
         *source = "Sent online";
     } else if ai_setup.local.is_some() {
         *source = "Local AI";
     }
-    understood?.ok_or_else(|| unknown.into())
+    understood
 }
 
 /// History is a convenience: a failure to write it never fails the command.
@@ -272,12 +283,12 @@ pub fn apply_shortcut(app: &AppHandle, accelerator: &str) -> ShortcutStatus {
 }
 
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open VOX", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Open Ultron", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &quit])?;
     let mut tray = TrayIconBuilder::new()
         .menu(&menu)
-        .tooltip("VOX")
+        .tooltip("Ultron")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),
             "quit" => app.exit(0),

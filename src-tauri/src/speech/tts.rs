@@ -1,6 +1,6 @@
 //! Spoken replies through Piper, a separate program the user installs.
 //!
-//! VOX runs it as its own process and passes the words on standard input, never as arguments.
+//! Ultron runs it as its own process and passes the words on standard input, never as arguments.
 //! Nothing leaves the computer.
 use std::{
     io::Write,
@@ -14,13 +14,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-const VOICE: &str = "en_US-lessac-medium";
-const MAX_CHARS: usize = 300;
-const LIMIT: Duration = Duration::from_secs(30);
+/// The first of these that is installed is used.
+const VOICES: [&str; 2] = ["en_US-ryan-medium", "en_US-lessac-medium"];
+const MAX_CHARS: usize = 600;
+const LIMIT: Duration = Duration::from_secs(90);
 
 pub struct Speaker {
     program: PathBuf,
-    voice: PathBuf,
+    voices: PathBuf,
     scratch: PathBuf,
     players: &'static [&'static str],
     /// Raised to abandon what is being said.
@@ -33,12 +34,20 @@ impl Speaker {
     pub fn new(home: &Path, scratch: PathBuf) -> Self {
         Self {
             program: home.join("bin/piper"),
-            voice: home.join("voices").join(format!("{VOICE}.onnx")),
+            voices: home.join("voices"),
             scratch,
             players: &["paplay", "pw-play", "aplay"],
             turn: AtomicU64::new(0),
             running: Mutex::new(None),
         }
+    }
+
+    /// Chosen each time, so a newly downloaded voice needs no restart.
+    fn voice(&self) -> Option<PathBuf> {
+        VOICES
+            .iter()
+            .map(|v| self.voices.join(format!("{v}.onnx")))
+            .find(|v| v.is_file() && v.with_extension("onnx.json").is_file())
     }
 
     pub fn check(&self) -> Result<(), String> {
@@ -48,14 +57,13 @@ impl Speaker {
         if !self.program.is_file() {
             return Err("Piper is not installed yet. See the voice steps in the README.".into());
         }
-        let config = self.voice.with_extension("onnx.json");
-        if !self.voice.is_file() || !config.is_file() {
-            return Err(format!("The voice {VOICE} is not downloaded yet."));
+        if self.voice().is_none() {
+            return Err("No voice is downloaded yet.".into());
         }
         Ok(())
     }
 
-    /// Stops speaking, so VOX never records its own voice.
+    /// Stops speaking, so Ultron never records its own voice.
     pub fn stop(&self) {
         self.turn.fetch_add(1, Ordering::SeqCst);
         if let Some(child) = self.running.lock().ok().and_then(|mut c| c.take()) {
@@ -83,10 +91,11 @@ impl Speaker {
     }
 
     fn synthesize(&self, turn: u64, text: &str, sound: &Path) -> Result<bool, String> {
+        let voice = self.voice().ok_or("No voice is downloaded yet.")?;
         let mut command = Command::new(&self.program);
         command
             .arg("-m")
-            .arg(&self.voice)
+            .arg(voice)
             .arg("-f")
             .arg(sound)
             .stdin(Stdio::piped());

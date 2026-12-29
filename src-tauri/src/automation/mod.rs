@@ -99,7 +99,7 @@ pub fn run(approved: Approved) -> Result<String, String> {
             })?;
             Ok(format!("Moved {} to the Trash.", path.display()))
         }
-        _ => Err("VOX cannot do that yet.".into()),
+        _ => Err("Ultron cannot do that yet.".into()),
     }
 }
 

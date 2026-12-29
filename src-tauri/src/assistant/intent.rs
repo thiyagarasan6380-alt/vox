@@ -25,7 +25,10 @@ fn normalize(text: &str) -> (Vec<String>, Vec<String>) {
 
     let mut skipped = 0;
     for lead in [
-        &["hey", "vox"][..],
+        &["hey", "ultron"][..],
+        &["ok", "ultron"],
+        &["ultron"],
+        &["hey", "vox"],
         &["vox"],
         &["can", "you"],
         &["could", "you"],
@@ -136,7 +139,8 @@ pub fn unsupported(text: &str) -> Option<&'static str> {
             "minimize", "minimise", "maximize", "maximise", "close", "switch",
         ]
         .contains(&words[0].as_str());
-    about_windows.then_some("VOX cannot control other apps' windows. Ubuntu's Wayland blocks it.")
+    about_windows
+        .then_some("Ultron cannot control other apps' windows. Ubuntu's Wayland blocks it.")
 }
 
 /// Returns `None` when the words are not one of the known commands.
@@ -268,7 +272,7 @@ mod tests {
         let url = |u: &str| Some(Action::OpenUrl(u.into()));
         assert_eq!(parse("Open Firefox."), app("firefox"));
         assert_eq!(
-            parse("Hey VOX, can you open the Calculator for me please?"),
+            parse("Hey Ultron, can you open the Calculator for me please?"),
             app("calculator")
         );
         assert_eq!(

@@ -37,7 +37,7 @@ export default function App() {
   return (
     <div className="flex h-screen flex-col">
       <header className="flex items-center justify-between border-b border-white/10 px-5 py-3">
-        <span className="text-sm font-semibold tracking-[0.35em]">VOX</span>
+        <span className="text-sm font-semibold tracking-[0.35em]">ULTRON</span>
         <nav className="flex gap-1">
           {tabs.map(({ id, label, icon: Icon }) => (
             <button

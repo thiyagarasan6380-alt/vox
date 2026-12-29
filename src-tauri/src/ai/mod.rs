@@ -2,6 +2,7 @@
 //!
 //! A model cannot run anything. It only picks one entry from a fixed list, which is turned
 //! into the same typed request as a spoken command and checked by the permission gate.
+pub mod chat;
 pub mod online;
 
 use crate::{
@@ -45,6 +46,8 @@ Something being too loud means volume_down; too quiet means volume_up.";
 pub enum Understood {
     Do(Action),
     File(FileRequest),
+    /// Words to answer with. Never produced by the command model.
+    Say(String),
 }
 
 #[derive(Deserialize)]
@@ -133,7 +136,7 @@ pub async fn online_status(provider: Provider, model: &str) -> Result<String, St
     }
 }
 
-/// Asks the local model what was meant. `Ok(None)` means it is not something VOX does.
+/// Asks the local model what was meant. `Ok(None)` means it is not something Ultron does.
 pub async fn understand(url: &str, model: &str, text: &str) -> Result<Option<Understood>, String> {
     let body = json!({
         "model": model,

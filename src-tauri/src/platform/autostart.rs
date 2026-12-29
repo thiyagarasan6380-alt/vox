@@ -1,4 +1,4 @@
-//! Starting VOX, hidden in the tray, when the user logs in. Ubuntu only for now.
+//! Starting Ultron, hidden in the tray, when the user logs in. Ubuntu only for now.
 use std::path::{Path, PathBuf};
 
 /// The argument that keeps the window closed.
@@ -33,7 +33,7 @@ fn write(folder: &Path, enabled: bool, program: &Path) -> std::io::Result<()> {
     std::fs::write(
         file,
         format!(
-            "[Desktop Entry]\nType=Application\nName=VOX\nExec={} {BACKGROUND}\nTerminal=false\n",
+            "[Desktop Entry]\nType=Application\nName=Ultron\nExec={} {BACKGROUND}\nTerminal=false\n",
             quote(&program.to_string_lossy())
         ),
     )

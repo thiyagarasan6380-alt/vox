@@ -97,7 +97,7 @@ fn entry_schema() -> String {
     format!("{LIST_SCHEMA}.custom-keybinding:{ENTRY}")
 }
 
-/// Reports whether GNOME already holds exactly this VOX shortcut.
+/// Reports whether GNOME already holds exactly this Ultron shortcut.
 pub fn gnome_status(accelerator: &str) -> ShortcutStatus {
     let installed = gsettings(&["get", LIST_SCHEMA, "custom-keybindings"])
         .is_ok_and(|l| parse_list(&l).iter().any(|p| p == ENTRY))
@@ -113,11 +113,11 @@ pub fn gnome_status(accelerator: &str) -> ShortcutStatus {
     ShortcutStatus::new("gnome", message)
 }
 
-/// Adds or updates only the VOX entry; the user's other shortcuts are kept.
+/// Adds or updates only the Ultron entry; the user's other shortcuts are kept.
 pub fn install_gnome_shortcut(accelerator: &str) -> Result<(), String> {
     let binding = to_gnome(accelerator)?;
     let schema = entry_schema();
-    gsettings(&["set", &schema, "name", "VOX"])?;
+    gsettings(&["set", &schema, "name", "Ultron"])?;
     gsettings(&["set", &schema, "command", &quote_value(&activate_command())])?;
     gsettings(&["set", &schema, "binding", &binding])?;
     let mut list = parse_list(&gsettings(&["get", LIST_SCHEMA, "custom-keybindings"])?);
@@ -223,7 +223,7 @@ fn apps_in(dirs: &[PathBuf]) -> Vec<App> {
 }
 
 /// Runs `work` on the interface thread and waits for its result. Apps are started from
-/// inside VOX because a short-lived helper such as `gio launch` can exit before the request
+/// inside Ultron because a short-lived helper such as `gio launch` can exit before the request
 /// for a bus-activated app (Settings, for example) is delivered.
 fn on_main_thread(
     work: impl FnOnce(Option<gdk::AppLaunchContext>) -> Result<(), glib::Error> + Send + 'static,
@@ -265,7 +265,7 @@ pub fn open_file(path: &std::path::Path) -> Result<(), String> {
 }
 
 /// Asks the desktop portal to open the system's screenshot tool. The user picks the area,
-/// and the desktop saves the picture. VOX never sees the screen.
+/// and the desktop saves the picture. Ultron never sees the screen.
 pub fn take_screenshot() -> Result<(), String> {
     let failed = |e: glib::Error| {
         eprintln!("screenshot: {e}");

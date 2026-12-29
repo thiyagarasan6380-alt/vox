@@ -17,6 +17,17 @@
 | 13 | Dashboard, history, privacy controls | Built on Ubuntu |
 | 14 | Optimise, test, package | Login start and Ubuntu package done; Windows untested, speed not yet measured |
 
+## Ultron features (after step 14)
+
+| # | Feature | Status |
+|---|---------|--------|
+| J1 | Conversation and personality, renamed to Ultron | Built; test with real models |
+| J2 | System monitor (CPU, RAM, storage) | |
+| J3 | Explain copied terminal errors | |
+| J4 | Remember projects and learning progress | |
+| J5 | Search the web and summarise | |
+| J6 | Write code and run it after confirmation | |
+
 ## Agreed decisions
 - **Wayland:** a GNOME keyboard shortcut runs `vox --activate`. Windows and X11 use the built-in shortcut.
 - **First release is steps 1-9:** push-to-talk, opening apps, volume control.
