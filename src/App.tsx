@@ -54,7 +54,7 @@ export default function App() {
       </header>
       <main className="flex-1 overflow-y-auto p-5">
         {tab === "assistant" && <Assistant status={status} level={level} />}
-        {tab === "dashboard" && <Dashboard />}
+        {tab === "dashboard" && <Dashboard status={status} />}
         {tab === "settings" && <SettingsPage />}
       </main>
       {status.confirm && (

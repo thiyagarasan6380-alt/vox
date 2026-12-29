@@ -30,6 +30,7 @@ pub enum Action {
     Delete(PathBuf),
     Shutdown,
     ClearData,
+    ClearHistory,
 }
 
 /// Proof that an action passed the gate. The field is private on purpose.
@@ -140,6 +141,7 @@ fn confirmation(action: &Action) -> Option<String> {
         }
         Action::Shutdown => "Shut down this computer?".into(),
         Action::ClearData => "Delete all VOX settings, history, speech models and API keys?".into(),
+        Action::ClearHistory => "Delete the whole command history?".into(),
         _ => return None,
     })
 }
@@ -171,7 +173,8 @@ fn validate(action: &Action, folders: &[PathBuf]) -> Result<(), String> {
         | Action::TakeScreenshot
         | Action::LockScreen
         | Action::Shutdown
-        | Action::ClearData => Ok(()),
+        | Action::ClearData
+        | Action::ClearHistory => Ok(()),
     }
 }
 

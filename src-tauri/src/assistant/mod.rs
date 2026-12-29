@@ -5,6 +5,7 @@ use crate::{
     automation::{self, files},
     commands::AppState,
     config::{AiMode, Settings},
+    database::{Database, WAITING},
     platform::{self, ShortcutMethod, ShortcutStatus},
     security::permissions::{Action, Decision, Gate, Prompt},
     speech::{engine, model::ModelStore, tts::Speaker},
@@ -60,6 +61,7 @@ pub fn listen(app: &AppHandle) {
     let handle = app.clone();
     let language = settings.language.code();
     let ai_setup = ai_setup(&settings);
+    let save_history = settings.save_history;
     let finish = move |samples: Vec<f32>| {
         if !model.is_file() {
             let recorded = audio::summary(&samples);
@@ -72,10 +74,18 @@ pub fn listen(app: &AppHandle) {
             Ok(text) if text.is_empty() => Outcome::message("No words were recognised. Try again."),
             Ok(text) => {
                 let seconds = started.elapsed().as_secs_f32();
-                let (result, confirm) =
-                    command(&handle.state::<Gate>(), &text, &folders, &ai_setup, || {
-                        hide_for_capture(&handle)
-                    });
+                let mut source = "Built-in";
+                let (result, confirm) = command(
+                    &handle.state::<Gate>(),
+                    &text,
+                    &folders,
+                    &ai_setup,
+                    &mut source,
+                    || hide_for_capture(&handle),
+                );
+                if save_history {
+                    record(&handle, |db| db.add_history(&text, &result, source));
+                }
                 match &confirm {
                     Some(prompt) => speak(&handle, format!("Please confirm. {}", prompt.summary)),
                     None => speak(&handle, result.clone()),
@@ -134,10 +144,11 @@ fn command(
     text: &str,
     folders: &[PathBuf],
     ai_setup: &ai::Setup,
+    source: &mut &'static str,
     before_capture: impl Fn(),
 ) -> (String, Option<Prompt>) {
     let mut note = None;
-    let planned = understand(text, ai_setup).and_then(|understood| match understood {
+    let planned = understand(text, ai_setup, source).and_then(|understood| match understood {
         Understood::File(request) => files::plan(request, folders),
         Understood::Do(action) => {
             if action == Action::TakeScreenshot {
@@ -159,10 +170,7 @@ fn command(
                 let done = automation::run(approved)?;
                 Ok((note.map_or(done, String::from), None))
             }
-            Decision::Ask { id, summary } => Ok((
-                "Waiting for your confirmation.".into(),
-                Some(Prompt { id, summary }),
-            )),
+            Decision::Ask { id, summary } => Ok((WAITING.into(), Some(Prompt { id, summary }))),
         },
     });
     result.unwrap_or_else(|message| (message, None))
@@ -195,7 +203,11 @@ fn remember(action: Action) -> Action {
 }
 
 /// Exact commands are matched first, instantly. Only other wording goes to a model.
-fn understand(text: &str, ai_setup: &ai::Setup) -> Result<Understood, String> {
+fn understand(
+    text: &str,
+    ai_setup: &ai::Setup,
+    source: &mut &'static str,
+) -> Result<Understood, String> {
     if let Some(request) = intent::parse_file(text) {
         return Ok(Understood::File(request));
     }
@@ -206,7 +218,24 @@ fn understand(text: &str, ai_setup: &ai::Setup) -> Result<Understood, String> {
         return Err(reason.into());
     }
     let unknown = "Not a command I know yet. Try \"open Firefox\" or \"volume up\".";
-    tauri::async_runtime::block_on(ai::interpret(ai_setup, text))?.ok_or_else(|| unknown.into())
+    let mut sent_online = false;
+    let understood =
+        tauri::async_runtime::block_on(ai::interpret(ai_setup, text, &mut sent_online));
+    if sent_online {
+        *source = "Sent online";
+    } else if ai_setup.local.is_some() {
+        *source = "Local AI";
+    }
+    understood?.ok_or_else(|| unknown.into())
+}
+
+/// History is a convenience: a failure to write it never fails the command.
+pub fn record(app: &AppHandle, write: impl FnOnce(&Database) -> rusqlite::Result<()>) {
+    if let Ok(db) = app.state::<AppState>().db.lock() {
+        if let Err(e) = write(&db) {
+            eprintln!("history: {e}");
+        }
+    }
 }
 
 /// Local mode never goes online, and online mode never needs Ollama.

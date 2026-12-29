@@ -13,6 +13,7 @@ export interface Settings {
   geminiModel: string;
   openaiModel: string;
   voiceReplies: boolean;
+  saveHistory: boolean;
   whisperModel: "tiny" | "base";
   microphone: string | null;
   approvedFolders: string[];
@@ -32,6 +33,15 @@ export interface ListeningStatus {
 }
 
 export type SpeechModel = Settings["whisperModel"];
+
+export interface HistoryEntry {
+  id: number;
+  heard: string;
+  result: string;
+  source: string;
+  /** UTC, as "YYYY-MM-DD HH:MM:SS". */
+  createdAt: string;
+}
 
 export interface ModelStatus {
   installed: boolean;
@@ -64,6 +74,8 @@ export const backend = {
   speechModelStatus: (model: SpeechModel) => invoke<ModelStatus>("speech_model_status", { model }),
   localAiStatus: () => invoke<string>("local_ai_status"),
   onlineAiStatus: () => invoke<string>("online_ai_status"),
+  listHistory: () => invoke<HistoryEntry[]>("list_history"),
+  requestClearHistory: () => invoke<Prompt>("request_clear_history"),
   testVoice: () => invoke<string>("test_voice"),
   downloadSpeechModel: (model: SpeechModel) => invoke<void>("download_speech_model", { model }),
   deleteSpeechModel: (model: SpeechModel) => invoke<void>("delete_speech_model", { model }),

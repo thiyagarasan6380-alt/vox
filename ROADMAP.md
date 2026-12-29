@@ -14,7 +14,7 @@
 | 10 | Ollama and natural-language commands | Done on Ubuntu |
 | 11 | Gemini and OpenAI, provider modes | Done on Ubuntu |
 | 12 | Piper voice replies | Built on Ubuntu; test with the real voice. Windows not supported yet |
-| 13 | Dashboard, history, privacy controls | |
+| 13 | Dashboard, history, privacy controls | Built on Ubuntu |
 | 14 | Optimise, test, package | |
 
 ## Agreed decisions

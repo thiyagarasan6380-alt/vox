@@ -97,7 +97,11 @@ pub struct Setup {
 }
 
 /// What was meant by words that are not a built-in command.
-pub async fn interpret(setup: &Setup, text: &str) -> Result<Option<Understood>, String> {
+pub async fn interpret(
+    setup: &Setup,
+    text: &str,
+    sent_online: &mut bool,
+) -> Result<Option<Understood>, String> {
     let mut local = Ok(None);
     if let Some((url, model)) = &setup.local {
         local = understand(url, model, text).await;
@@ -106,7 +110,7 @@ pub async fn interpret(setup: &Setup, text: &str) -> Result<Option<Understood>, 
         }
     }
     match &setup.online {
-        Some((provider, model)) => ask_online(*provider, model, text).await,
+        Some((provider, model)) => ask_online(*provider, model, text, sent_online).await,
         None => local,
     }
 }
@@ -115,14 +119,15 @@ async fn ask_online(
     provider: Provider,
     model: &str,
     text: &str,
+    sent_online: &mut bool,
 ) -> Result<Option<Understood>, String> {
-    let content = online::ask(provider, model, text).await?;
+    let content = online::ask(provider, model, text, sent_online).await?;
     Ok(read_content(&content, text))
 }
 
 /// Sends a fixed sample command, so no words of the user's leave the computer.
 pub async fn online_status(provider: Provider, model: &str) -> Result<String, String> {
-    match ask_online(provider, model, "please bring up firefox").await? {
+    match ask_online(provider, model, "please bring up firefox", &mut false).await? {
         Some(_) => Ok(format!("{model} answered. Online AI is ready.")),
         None => Ok(format!("{model} answered, but not as expected.")),
     }

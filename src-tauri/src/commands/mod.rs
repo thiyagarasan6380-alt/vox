@@ -1,4 +1,5 @@
 //! The only functions the React UI can call. All are async, so they stay off the UI thread.
+use crate::database::Entry;
 use crate::{
     assistant,
     audio::{self, Microphone, Recorder, Status},
@@ -176,10 +177,14 @@ pub async fn confirm_action(
         .confirm(id)
         .and_then(|approved| match approved.action() {
             Action::ClearData => clear_data(&app, &state).map(|_| "All data cleared.".to_string()),
+            Action::ClearHistory => lock(&state.db)
+                .and_then(|db| db.clear_history().map_err(storage))
+                .map(|()| "History deleted.".to_string()),
             _ => automation::run(approved),
         });
     let message = result.clone().unwrap_or_else(|e| e);
     close_question(&app, id, &message);
+    crate::assistant::record(&app, |db| db.answer_history(&message));
     crate::assistant::speak(&app, message);
     result
 }
@@ -187,6 +192,9 @@ pub async fn confirm_action(
 #[tauri::command]
 pub async fn cancel_action(app: AppHandle, gate: State<'_, Gate>, id: u64) -> Result<(), String> {
     gate.cancel(id);
+    crate::assistant::record(&app, |db| {
+        db.answer_history("Cancelled. Nothing was changed.")
+    });
     close_question(&app, id, "Cancelled. Nothing was changed.");
     Ok(())
 }
@@ -249,4 +257,17 @@ pub async fn test_voice(app: AppHandle) -> Result<String, String> {
     .await
     .map_err(|e| e.to_string())??;
     Ok("Did you hear it? Tick \"Speak replies\" and save.".into())
+}
+
+#[tauri::command]
+pub async fn list_history(state: State<'_, AppState>) -> Result<Vec<Entry>, String> {
+    lock(&state.db)?.history().map_err(storage)
+}
+
+#[tauri::command]
+pub async fn request_clear_history(gate: State<'_, Gate>) -> Result<Prompt, String> {
+    match gate.request(Action::ClearHistory, &[])? {
+        Decision::Ask { id, summary } => Ok(Prompt { id, summary }),
+        Decision::Run(_) => Err("VOX will not delete history without asking.".into()),
+    }
 }

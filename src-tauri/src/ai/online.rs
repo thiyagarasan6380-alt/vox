@@ -16,13 +16,20 @@ fn name(provider: Provider) -> &'static str {
 }
 
 /// The model's JSON answer to one command.
-pub(super) async fn ask(provider: Provider, model: &str, text: &str) -> Result<String, String> {
+pub(super) async fn ask(
+    provider: Provider,
+    model: &str,
+    text: &str,
+    sent: &mut bool,
+) -> Result<String, String> {
     let key = security::get_key(provider)?
         .ok_or_else(|| format!("Add your {} key in Settings first.", name(provider)))?;
     let base = match provider {
         Provider::Gemini => GEMINI,
         Provider::OpenAi => OPENAI,
     };
+    // Set before sending: a failed request may still have delivered the words.
+    *sent = true;
     send(provider, base, &key, model, text).await
 }
 

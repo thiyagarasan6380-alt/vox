@@ -75,6 +75,8 @@ pub struct Settings {
     pub whisper_model: WhisperModel,
     /// Say results aloud through Piper.
     pub voice_replies: bool,
+    /// Keep a list of commands on this computer.
+    pub save_history: bool,
     pub language: Language,
     /// The only places where VOX may create, open, move or delete files.
     pub approved_folders: Vec<PathBuf>,
@@ -94,6 +96,7 @@ impl Default for Settings {
             openai_model: "gpt-6-luna".into(),
             whisper_model: WhisperModel::Base,
             voice_replies: false,
+            save_history: true,
             language: Language::En,
             approved_folders: default_folders(),
             microphone: None,

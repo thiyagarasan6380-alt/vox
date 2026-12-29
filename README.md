@@ -61,6 +61,12 @@ python3 -m venv ~/.local/share/vox-piper
 
 Then press **Test voice** in Settings, tick **Speak replies** and save. Ubuntu only for now.
 
+## Privacy and history
+
+VOX keeps the last 200 commands (your words and the result) on this computer, never the audio.
+The Dashboard marks each one as **Built-in**, **Local AI** or **Sent online**. Delete the list
+there, or turn off **Keep command history** in Settings.
+
 ## Uninstall
 
 Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppImage).
