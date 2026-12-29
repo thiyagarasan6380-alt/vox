@@ -77,6 +77,7 @@ pub struct Settings {
     pub voice_replies: bool,
     /// Keep a list of commands on this computer.
     pub save_history: bool,
+    pub start_at_login: bool,
     pub language: Language,
     /// The only places where VOX may create, open, move or delete files.
     pub approved_folders: Vec<PathBuf>,
@@ -97,6 +98,7 @@ impl Default for Settings {
             whisper_model: WhisperModel::Base,
             voice_replies: false,
             save_history: true,
+            start_at_login: false,
             language: Language::En,
             approved_folders: default_folders(),
             microphone: None,

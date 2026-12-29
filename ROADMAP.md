@@ -15,7 +15,7 @@
 | 11 | Gemini and OpenAI, provider modes | Done on Ubuntu |
 | 12 | Piper voice replies | Built on Ubuntu; test with the real voice. Windows not supported yet |
 | 13 | Dashboard, history, privacy controls | Built on Ubuntu |
-| 14 | Optimise, test, package | |
+| 14 | Optimise, test, package | Login start and Ubuntu package done; Windows untested, speed not yet measured |
 
 ## Agreed decisions
 - **Wayland:** a GNOME keyboard shortcut runs `vox --activate`. Windows and X11 use the built-in shortcut.

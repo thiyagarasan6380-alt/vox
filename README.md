@@ -67,6 +67,11 @@ VOX keeps the last 200 commands (your words and the result) on this computer, ne
 The Dashboard marks each one as **Built-in**, **Local AI** or **Sent online**. Delete the list
 there, or turn off **Keep command history** in Settings.
 
+## Start at login and installers
+
+Tick **Start VOX when I log in** to start it hidden in the tray (Ubuntu only). Every push to
+GitHub builds the installers; download them from the run's **Artifacts** section under Actions.
+
 ## Uninstall
 
 Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppImage).

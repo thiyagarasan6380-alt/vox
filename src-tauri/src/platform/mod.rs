@@ -1,6 +1,8 @@
 //! Operating-system differences live behind this module.
 use serde::Serialize;
 
+pub mod autostart;
+
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]

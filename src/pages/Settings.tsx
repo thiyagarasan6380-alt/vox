@@ -139,6 +139,10 @@ export default function SettingsPage() {
           <input type="checkbox" checked={form.saveHistory} onChange={(e) => set({ saveHistory: e.target.checked })} />
           Keep command history on this computer
         </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={form.startAtLogin} onChange={(e) => set({ startAtLogin: e.target.checked })} />
+          Start VOX when I log in
+        </label>
         <label className="block">
           Folders VOX may use (one per line)
           <textarea

@@ -14,6 +14,7 @@ export interface Settings {
   openaiModel: string;
   voiceReplies: boolean;
   saveHistory: boolean;
+  startAtLogin: boolean;
   whisperModel: "tiny" | "base";
   microphone: string | null;
   approvedFolders: string[];

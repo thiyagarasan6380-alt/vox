@@ -121,6 +121,9 @@ pub async fn save_settings(
         assistant::apply_shortcut(&app, &previous.shortcut);
         return Err(status.message);
     }
+    if settings.start_at_login != previous.start_at_login {
+        platform::autostart::set(settings.start_at_login)?;
+    }
     lock(&state.db)?.save_settings(&settings).map_err(storage)?;
     *lock(&state.shortcut)? = status.clone();
     Ok(status)
@@ -216,6 +219,7 @@ fn clear_data(app: &AppHandle, state: &AppState) -> Result<ShortcutStatus, Strin
         .filter_map(|p| security::delete_key(*p).err())
         .collect();
     failures.extend(app.state::<ModelStore>().delete_all().err());
+    failures.extend(platform::autostart::set(false).err());
     if platform::session() == "Wayland" {
         failures.extend(platform::remove_gnome_shortcut().err());
     }

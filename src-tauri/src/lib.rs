@@ -55,6 +55,13 @@ pub fn run() {
                 &home.join(".local/share/vox-piper"),
                 app.path().app_cache_dir()?.join("speech"),
             ));
+            // Started at login: stay in the tray. Without a tray the window must stay visible.
+            if has_tray && std::env::args().any(|a| a == platform::autostart::BACKGROUND) {
+                if let Some(window) = app.get_webview_window("main") {
+                    // If hiding fails the window simply stays open.
+                    let _ = window.hide();
+                }
+            }
             if std::env::args().any(|a| a == "--activate") {
                 assistant::listen(app.handle());
             }
