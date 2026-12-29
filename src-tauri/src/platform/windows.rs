@@ -74,6 +74,14 @@ fn start(program: &str, args: &[&std::ffi::OsStr]) -> Result<(), String> {
     Ok(())
 }
 
+pub fn read_clipboard() -> Result<String, String> {
+    let output = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-Command", "Get-Clipboard -Raw"])
+        .output()
+        .map_err(|e| format!("The clipboard could not be read: {e}"))?;
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
 pub fn launch(app: &App) -> Result<(), String> {
     start("explorer.exe", &[app.target.as_os_str()])
 }

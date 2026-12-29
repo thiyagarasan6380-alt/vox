@@ -25,6 +25,7 @@ pub enum AiMode {
 pub enum WhisperModel {
     Tiny,
     Base,
+    Small,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

@@ -33,42 +33,60 @@ pub async fn reply(setup: &Setup, text: &str, sent_online: &mut bool) -> Result<
         .lock()
         .map(|m| m.iter().cloned().collect())
         .unwrap_or_default();
-    let mut answer = Err("No AI is set up for conversation.".to_string());
-    if let Some((provider, model)) = &setup.online {
-        answer = online::chat(*provider, model, PERSONA, &past, text, sent_online).await;
-    }
-    if answer.is_err() {
-        if let Some((url, model)) = &setup.local {
-            answer = local(url, model, &past, text).await;
-        }
-    }
-    let answer = tidy(&answer?);
+    let answer = tidy(&ask(setup, PERSONA, &past, text, 160, sent_online).await?);
     if answer.is_empty() {
         return Err("The model had nothing to say. Try again.".into());
     }
+    remember(text, &answer);
+    Ok(answer)
+}
+
+pub(super) fn remember(asked: &str, answered: &str) {
     if let Ok(mut memory) = MEMORY.lock() {
-        memory.push_back((text.to_string(), answer.clone()));
+        memory.push_back((asked.to_string(), answered.to_string()));
         while memory.len() > TURNS {
             memory.pop_front();
         }
     }
-    Ok(answer)
+}
+
+/// Online first if allowed, then the local model. `tokens` limits the local answer's length.
+pub(super) async fn ask(
+    setup: &Setup,
+    system: &str,
+    past: &[(String, String)],
+    text: &str,
+    tokens: u32,
+    sent_online: &mut bool,
+) -> Result<String, String> {
+    let mut answer = Err("No AI is set up for this.".to_string());
+    if let Some((provider, model)) = &setup.online {
+        answer = online::chat(*provider, model, system, past, text, sent_online).await;
+    }
+    if answer.is_err() {
+        if let Some((url, model)) = &setup.local {
+            answer = local(url, model, system, past, text, tokens).await;
+        }
+    }
+    answer
 }
 
 async fn local(
     url: &str,
     model: &str,
+    system: &str,
     past: &[(String, String)],
     text: &str,
+    tokens: u32,
 ) -> Result<String, String> {
     let body = json!({
         "model": model,
         "stream": false,
         "keep_alive": "10m",
-        "options": { "num_predict": 160 },
-        "messages": messages(PERSONA, past, text)
+        "options": { "num_predict": tokens },
+        "messages": messages(system, past, text)
     });
-    let response = client(60)?
+    let response = client(150)?
         .post(format!("{}/api/chat", url.trim_end_matches('/')))
         .header("Content-Type", "application/json")
         .body(body.to_string())

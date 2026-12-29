@@ -8,8 +8,8 @@ mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::{
     activate_command, change_volume, gnome_status, install_gnome_shortcut, installed_apps, launch,
-    lock_screen, mute, open_file, open_url, remove_gnome_shortcut, session, shortcut_method,
-    take_screenshot,
+    lock_screen, mute, open_file, open_url, read_clipboard, remove_gnome_shortcut, session,
+    shortcut_method, take_screenshot,
 };
 
 #[cfg(target_os = "windows")]
@@ -17,8 +17,8 @@ mod windows;
 #[cfg(target_os = "windows")]
 pub use windows::{
     activate_command, change_volume, gnome_status, install_gnome_shortcut, installed_apps, launch,
-    lock_screen, mute, open_file, open_url, remove_gnome_shortcut, session, shortcut_method,
-    take_screenshot,
+    lock_screen, mute, open_file, open_url, read_clipboard, remove_gnome_shortcut, session,
+    shortcut_method, take_screenshot,
 };
 
 #[allow(dead_code)] // Each platform only constructs the variants it needs.

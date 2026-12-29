@@ -245,6 +245,21 @@ fn on_main_thread(
         })
 }
 
+/// Ubuntu's Wayland lets an app read the clipboard only while its window has focus.
+pub fn read_clipboard() -> Result<String, String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    glib::MainContext::default().invoke(move || {
+        let clipboard = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
+        let _ = tx.send(clipboard.wait_for_text().map(|t| t.to_string()));
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(5))
+        .map_err(|_| "Reading the clipboard took too long.".to_string())?
+        .ok_or_else(|| {
+            "I found no text on the clipboard. Copy the error, keep the Ultron window in front and ask again."
+                .into()
+        })
+}
+
 pub fn launch(app: &App) -> Result<(), String> {
     let target = app.target.clone();
     on_main_thread(move |context| {

@@ -15,7 +15,7 @@ export interface Settings {
   voiceReplies: boolean;
   saveHistory: boolean;
   startAtLogin: boolean;
-  whisperModel: "tiny" | "base";
+  whisperModel: "tiny" | "base" | "small";
   microphone: string | null;
   approvedFolders: string[];
   language: "auto" | "en" | "ta" | "hi" | "te" | "ml" | "kn";

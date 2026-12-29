@@ -18,6 +18,7 @@ impl WhisperModel {
         match self {
             Self::Tiny => "ggml-tiny.bin",
             Self::Base => "ggml-base.bin",
+            Self::Small => "ggml-small.bin",
         }
     }
 
@@ -26,6 +27,7 @@ impl WhisperModel {
         match self {
             Self::Tiny => "bd577a113a864445d4c299885e0cb97d4ba92b5f",
             Self::Base => "465707469ff3a37a2b9b8d8f89f2f99de7299dac",
+            Self::Small => "55356645c2b361a969dfd0ef2c5a50d530afd8d5",
         }
     }
 }
@@ -84,7 +86,8 @@ impl ModelStore {
 
     pub fn delete_all(&self) -> Result<(), String> {
         self.delete(WhisperModel::Tiny)?;
-        self.delete(WhisperModel::Base)
+        self.delete(WhisperModel::Base)?;
+        self.delete(WhisperModel::Small)
     }
 }
 

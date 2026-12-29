@@ -89,7 +89,11 @@ pub fn listen(app: &AppHandle) {
                 }
                 match &confirm {
                     Some(prompt) => speak(&handle, format!("Please confirm. {}", prompt.summary)),
-                    None => speak(&handle, result.clone()),
+                    // Only the summary of a long answer is read aloud.
+                    None => speak(
+                        &handle,
+                        result.split("\n\n").next().unwrap_or_default().to_string(),
+                    ),
                 }
                 Outcome {
                     message: format!("{result} (heard in {seconds:.1} s)"),
@@ -220,6 +224,9 @@ fn understand(
     if let Some(request) = intent::parse_file(text) {
         return Ok(Understood::File(request));
     }
+    if intent::asks_to_explain(text) {
+        return explain(ai_setup, source).map(Understood::Say);
+    }
     if let Some(part) = intent::parse_system(text) {
         return Ok(Understood::System(part));
     }
@@ -249,6 +256,19 @@ fn understand(
         *source = "Local AI";
     }
     understood
+}
+
+fn explain(ai_setup: &ai::Setup, source: &mut &'static str) -> Result<String, String> {
+    let copied = platform::read_clipboard()?;
+    let mut sent_online = false;
+    let answer =
+        tauri::async_runtime::block_on(ai::explain::explain(ai_setup, &copied, &mut sent_online));
+    if sent_online {
+        *source = "Sent online";
+    } else if ai_setup.local.is_some() {
+        *source = "Local AI";
+    }
+    answer
 }
 
 /// History is a convenience: a failure to write it never fails the command.

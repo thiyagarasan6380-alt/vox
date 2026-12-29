@@ -115,7 +115,8 @@ export default function SettingsPage() {
           Speech model
           <select className="field" value={form.whisperModel} onChange={(e) => set({ whisperModel: e.target.value as Settings["whisperModel"] })}>
             <option value="tiny">tiny (faster)</option>
-            <option value="base">base (more accurate)</option>
+            <option value="base">base (balanced)</option>
+            <option value="small">small (most accurate, slower)</option>
           </select>
         </label>
         <label className="block">
@@ -227,7 +228,7 @@ function ModelDownload({ model, run }: { model: SpeechModel; run: (a: () => Prom
   }, []);
 
   if (!status) return null;
-  const size = model === "tiny" ? "75 MB" : "142 MB";
+  const size = { tiny: "75 MB", base: "142 MB", small: "466 MB" }[model];
 
   if (status.downloading) return <p role="status">Downloading… {percent}%</p>;
   return status.installed ? (

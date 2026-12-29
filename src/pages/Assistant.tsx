@@ -10,7 +10,7 @@ export default function Assistant({ status, level }: { status: ListeningStatus; 
   const toggle = () => (status.listening ? backend.stopListening() : backend.startListening());
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-6 text-center">
+    <div className="flex min-h-full flex-col items-center justify-center gap-6 text-center">
       <button
         aria-label={status.listening ? "Stop listening" : "Start listening"}
         onClick={() => toggle().catch(console.error)}
@@ -19,14 +19,20 @@ export default function Assistant({ status, level }: { status: ListeningStatus; 
       >
         {status.listening ? <Square size={44} strokeWidth={1.4} /> : <Mic size={44} strokeWidth={1.4} />}
       </button>
-      <div role="status">
+      <div role="status" className="w-full">
         <p className="text-lg">{status.listening ? "Listening" : "Ready"}</p>
-        <p className="mt-1 text-sm text-white/50">
+        <p className={`mt-1 select-text whitespace-pre-line break-words text-sm text-white/60 ${status.message.includes("\n") ? "text-left" : ""}`}>
           {status.listening
             ? "Press the square or the shortcut to stop (30 seconds at most)."
             : status.message || "Press the microphone or the shortcut to record."}
         </p>
       </div>
+      {!status.listening && status.message.includes("\n") && (
+        <button type="button" className="btn inline-flex items-center gap-2 text-sm" onClick={() => copy(status.message)}>
+          <Copy size={14} />
+          Copy answer
+        </button>
+      )}
       {status.transcript && (
         <section aria-label="Transcript" className="card w-full text-left">
           <p className="mb-2 text-xs text-white/40">You said</p>

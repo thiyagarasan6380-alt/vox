@@ -6,6 +6,10 @@ use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextPar
 const SAMPLE_RATE: usize = 16_000;
 /// Whisper ignores audio shorter than one second, so short commands are padded with silence.
 const MIN_SAMPLES: usize = SAMPLE_RATE * 5 / 4;
+/// Names Whisper would otherwise mishear. Deliberately no commands: on silence Whisper can
+/// repeat its hint, and that must never become an action.
+const VOCABULARY: &str =
+    "Ultron, Firefox, Brave, Visual Studio Code, YouTube, GitHub, Ubuntu, RAM, CPU, Rust, Java.";
 
 /// Turns 16 kHz mono audio into text. Returns an empty string if no words were found.
 pub fn transcribe(model: &Path, language: &str, audio: &[f32]) -> Result<String, String> {
@@ -18,6 +22,9 @@ pub fn transcribe(model: &Path, language: &str, audio: &[f32]) -> Result<String,
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     params.set_n_threads((cores / 2).clamp(1, 4) as i32);
     params.set_language(Some(language));
+    if language == "en" {
+        params.set_initial_prompt(VOCABULARY);
+    }
     params.set_no_context(true);
     params.set_suppress_blank(true);
     params.set_suppress_nst(true);
@@ -26,7 +33,7 @@ pub fn transcribe(model: &Path, language: &str, audio: &[f32]) -> Result<String,
     params.set_print_timestamps(false);
     params.set_print_special(false);
 
-    let mut samples = audio.to_vec();
+    let mut samples = louder(audio);
     samples.resize(samples.len().max(MIN_SAMPLES), 0.0);
     state
         .full(params, &samples)
@@ -39,6 +46,17 @@ pub fn transcribe(model: &Path, language: &str, audio: &[f32]) -> Result<String,
         }
     }
     Ok(clean(&text))
+}
+
+/// Raises a quiet recording to a normal level. Near silence is left alone.
+fn louder(audio: &[f32]) -> Vec<f32> {
+    let peak = audio.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+    let gain = if (0.02..0.5).contains(&peak) {
+        (0.7 / peak).min(10.0)
+    } else {
+        1.0
+    };
+    audio.iter().map(|s| s * gain).collect()
 }
 
 fn failed(step: &str, error: whisper_rs::WhisperError) -> String {
@@ -69,6 +87,13 @@ fn clean(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn raises_only_quiet_speech() {
+        assert!((louder(&[0.1, -0.05])[0] - 0.7).abs() < 1e-6);
+        assert_eq!(louder(&[0.001]), [0.001]);
+        assert_eq!(louder(&[0.9]), [0.9]);
+    }
 
     #[test]
     fn removes_sound_labels() {

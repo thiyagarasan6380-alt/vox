@@ -187,6 +187,20 @@ pub fn parse_system(text: &str) -> Option<SystemPart> {
     }
 }
 
+/// "Explain this error": the only request that reads the clipboard. As above, every word
+/// must be expected, so that talk about errors in general stays conversation.
+pub fn asks_to_explain(text: &str) -> bool {
+    const EXPECTED: &str = "explain this that the my error errors message terminal what what's \
+        does do mean is wrong with fix solve how i can you help me copied it clipboard read in";
+    let (words, _) = normalize(text);
+    let has = |list: &[&str]| words.iter().any(|w| list.contains(&w.as_str()));
+    has(&["error", "errors"])
+        && has(&["explain", "fix", "solve", "mean", "wrong", "help", "read"])
+        && words
+            .iter()
+            .all(|w| EXPECTED.split_whitespace().any(|e| e == w))
+}
+
 /// Requests Ubuntu does not allow, so the user gets a reason instead of "unknown command".
 pub fn unsupported(text: &str) -> Option<&'static str> {
     let (words, _) = normalize(text);
@@ -478,6 +492,25 @@ mod tests {
             "",
         ] {
             assert_eq!(parse_system(chat), None, "{chat}");
+        }
+    }
+
+    #[test]
+    fn reads_the_clipboard_only_when_asked_about_an_error() {
+        for yes in [
+            "Explain this error.",
+            "Ultron, what does this error mean?",
+            "Help me fix the terminal error",
+        ] {
+            assert!(asks_to_explain(yes), "{yes}");
+        }
+        for no in [
+            "What is an error?",
+            "Explain error handling in Rust",
+            "Explain this",
+            "",
+        ] {
+            assert!(!asks_to_explain(no), "{no}");
         }
     }
 
