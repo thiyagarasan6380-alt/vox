@@ -6,6 +6,7 @@ mod automation;
 mod commands;
 mod config;
 mod database;
+mod monitor;
 mod platform;
 mod security;
 mod speech;
@@ -100,6 +101,7 @@ pub fn run() {
             commands::test_voice,
             commands::list_history,
             commands::request_clear_history,
+            commands::system_stats,
         ])
         .run(tauri::generate_context!())
         .expect("Ultron could not start");

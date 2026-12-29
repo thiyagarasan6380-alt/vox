@@ -44,6 +44,14 @@ export interface HistoryEntry {
   createdAt: string;
 }
 
+export interface SystemStats {
+  cpuPercent: number;
+  memoryUsed: number;
+  memoryTotal: number;
+  diskFree: number;
+  diskTotal: number;
+}
+
 export interface ModelStatus {
   installed: boolean;
   downloading: boolean;
@@ -75,6 +83,7 @@ export const backend = {
   speechModelStatus: (model: SpeechModel) => invoke<ModelStatus>("speech_model_status", { model }),
   localAiStatus: () => invoke<string>("local_ai_status"),
   onlineAiStatus: () => invoke<string>("online_ai_status"),
+  systemStats: () => invoke<SystemStats>("system_stats"),
   listHistory: () => invoke<HistoryEntry[]>("list_history"),
   requestClearHistory: () => invoke<Prompt>("request_clear_history"),
   testVoice: () => invoke<string>("test_voice"),

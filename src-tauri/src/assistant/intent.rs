@@ -129,6 +129,64 @@ pub fn parse_file(text: &str) -> Option<FileRequest> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SystemPart {
+    Cpu,
+    Memory,
+    Storage,
+    MemoryAndStorage,
+    All,
+}
+
+/// Questions about this computer's load. Every word must be expected, so that general
+/// questions such as "what is RAM" stay conversation.
+pub fn parse_system(text: &str) -> Option<SystemPart> {
+    const FILLER: &str = "how much many what what's is are my the of am i we using used use free \
+        left available do does have check show me tell current currently usage status space \
+        and on this right now there doing health please";
+    const SYSTEM: [&str; 3] = ["system", "computer", "laptop"];
+    let (words, _) = normalize(text);
+    let (mut cpu, mut memory, mut storage, mut system, mut cue) =
+        (false, false, false, false, false);
+    for word in &words {
+        match word.as_str() {
+            "cpu" | "processor" => cpu = true,
+            "ram" | "memory" => memory = true,
+            "storage" | "disk" => storage = true,
+            w if SYSTEM.contains(&w) => system = true,
+            w if FILLER.split_whitespace().any(|f| f == w) => {
+                cue |= [
+                    "much",
+                    "using",
+                    "used",
+                    "free",
+                    "left",
+                    "available",
+                    "check",
+                    "show",
+                    "usage",
+                    "status",
+                    "doing",
+                    "health",
+                ]
+                .contains(&w);
+            }
+            _ => return None,
+        }
+    }
+    if !cue {
+        return None;
+    }
+    match (cpu, memory, storage) {
+        (true, false, false) => Some(SystemPart::Cpu),
+        (false, true, false) => Some(SystemPart::Memory),
+        (false, false, true) => Some(SystemPart::Storage),
+        (false, true, true) => Some(SystemPart::MemoryAndStorage),
+        (false, false, false) => system.then_some(SystemPart::All),
+        _ => Some(SystemPart::All),
+    }
+}
+
 /// Requests Ubuntu does not allow, so the user gets a reason instead of "unknown command".
 pub fn unsupported(text: &str) -> Option<&'static str> {
     let (words, _) = normalize(text);
@@ -397,6 +455,30 @@ mod tests {
             next("open github.com", true),
             parse("open github.com").unwrap()
         );
+    }
+
+    #[test]
+    fn understands_questions_about_the_computer() {
+        use SystemPart::*;
+        for (text, part) in [
+            ("How much RAM and storage am I using?", MemoryAndStorage),
+            ("Ultron, what's my CPU usage?", Cpu),
+            ("How much memory is free?", Memory),
+            ("Check disk space", Storage),
+            ("How is my computer doing?", All),
+            ("System status.", All),
+        ] {
+            assert_eq!(parse_system(text), Some(part), "{text}");
+        }
+        for chat in [
+            "What is RAM?",
+            "How much RAM should I buy?",
+            "Open the disk usage analyzer",
+            "How are you doing?",
+            "",
+        ] {
+            assert_eq!(parse_system(chat), None, "{chat}");
+        }
     }
 
     #[test]

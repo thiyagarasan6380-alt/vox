@@ -6,14 +6,14 @@ pub mod chat;
 pub mod online;
 
 use crate::{
-    assistant::intent::{self, FileRequest},
+    assistant::intent::{self, FileRequest, SystemPart},
     security::{permissions::Action, Provider},
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::time::Duration;
 
-const ACTIONS: [&str; 18] = [
+const ACTIONS: [&str; 19] = [
     "open_app",
     "open_browser",
     "open_website",
@@ -31,6 +31,7 @@ const ACTIONS: [&str; 18] = [
     "delete_file",
     "rename_file",
     "move_file",
+    "system_status",
     "none",
 ];
 
@@ -46,6 +47,7 @@ Something being too loud means volume_down; too quiet means volume_up.";
 pub enum Understood {
     Do(Action),
     File(FileRequest),
+    System(SystemPart),
     /// Words to answer with. Never produced by the command model.
     Say(String),
 }
@@ -213,6 +215,7 @@ fn decide(choice: Choice, spoken: &str) -> Option<Understood> {
         "unmute" => Understood::Do(Action::Mute(false)),
         "lock_screen" => Understood::Do(Action::LockScreen),
         "screenshot" => Understood::Do(Action::TakeScreenshot),
+        "system_status" => Understood::System(SystemPart::All),
         "create_folder" => Understood::File(FileRequest::CreateFolder {
             name: said(&name)?,
             place: place(),

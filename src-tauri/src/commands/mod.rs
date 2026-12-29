@@ -1,5 +1,6 @@
 //! The only functions the React UI can call. All are async, so they stay off the UI thread.
 use crate::database::Entry;
+use crate::monitor::{self, Stats};
 use crate::{
     assistant,
     audio::{self, Microphone, Recorder, Status},
@@ -278,4 +279,12 @@ pub async fn request_clear_history(gate: State<'_, Gate>) -> Result<Prompt, Stri
         Decision::Ask { id, summary } => Ok(Prompt { id, summary }),
         Decision::Run(_) => Err("Ultron will not delete history without asking.".into()),
     }
+}
+
+/// For the Dashboard.
+#[tauri::command]
+pub async fn system_stats() -> Result<Stats, String> {
+    tauri::async_runtime::spawn_blocking(|| monitor::read(assistant::home_folder().as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
 }

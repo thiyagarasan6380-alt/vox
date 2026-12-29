@@ -6,6 +6,7 @@ use crate::{
     commands::AppState,
     config::{AiMode, Settings},
     database::{Database, WAITING},
+    monitor,
     platform::{self, ShortcutMethod, ShortcutStatus},
     security::permissions::{Action, Decision, Gate, Prompt},
     speech::{engine, model::ModelStore, tts::Speaker},
@@ -151,6 +152,8 @@ fn command(
     let planned = understand(text, ai_setup, source).and_then(|understood| match understood {
         Understood::File(request) => files::plan(request, folders),
         Understood::Say(words) => Ok(files::Plan::Reply(words)),
+        Understood::System(part) => monitor::read(home_folder().as_deref())
+            .map(|stats| files::Plan::Reply(monitor::report(part, &stats))),
         Understood::Do(action) => {
             if action == Action::TakeScreenshot {
                 before_capture();
@@ -175,6 +178,11 @@ fn command(
         },
     });
     result.unwrap_or_else(|message| (message, None))
+}
+
+pub fn home_folder() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(name).map(PathBuf::from)
 }
 
 /// When Ultron last opened YouTube. Kept in memory only: Ultron cannot see the browser's tabs.
@@ -211,6 +219,9 @@ fn understand(
 ) -> Result<Understood, String> {
     if let Some(request) = intent::parse_file(text) {
         return Ok(Understood::File(request));
+    }
+    if let Some(part) = intent::parse_system(text) {
+        return Ok(Understood::System(part));
     }
     if let Some(action) = intent::parse(text) {
         return Ok(Understood::Do(action));

@@ -22,7 +22,7 @@
 | # | Feature | Status |
 |---|---------|--------|
 | J1 | Conversation and personality, renamed to Ultron | Built; test with real models |
-| J2 | System monitor (CPU, RAM, storage) | |
+| J2 | System monitor (CPU, RAM, storage) | Built on Ubuntu |
 | J3 | Explain copied terminal errors | |
 | J4 | Remember projects and learning progress | |
 | J5 | Search the web and summarise | |

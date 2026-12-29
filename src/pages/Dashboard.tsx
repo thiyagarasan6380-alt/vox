@@ -1,11 +1,50 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import ConfirmDialog from "../components/ConfirmDialog";
-import { AppInfo, backend, HistoryEntry, ListeningStatus, Microphone, Prompt, Settings, ShortcutStatus } from "../services/backend";
+import { AppInfo, backend, HistoryEntry, ListeningStatus, Microphone, Prompt, Settings, ShortcutStatus, SystemStats } from "../services/backend";
 
 /** The database stores UTC; show the user's own time. */
 const localTime = (utc: string) =>
   new Date(`${utc.replace(" ", "T")}Z`).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+const gib = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
+
+function SystemLoad() {
+  const [stats, setStats] = useState<SystemStats>();
+
+  useEffect(() => {
+    const read = () => void backend.systemStats().then(setStats).catch(console.error);
+    read();
+    const timer = setInterval(read, 3000);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (!stats) return null;
+  const rows: [string, string, number][] = [
+    ["Processor", `${Math.round(stats.cpuPercent)}%`, stats.cpuPercent / 100],
+    ["Memory", `${gib(stats.memoryUsed)} of ${gib(stats.memoryTotal)} GB`, stats.memoryUsed / stats.memoryTotal],
+  ];
+  if (stats.diskTotal > 0) {
+    const used = stats.diskTotal - stats.diskFree;
+    rows.push(["Storage", `${gib(stats.diskFree)} GB free of ${gib(stats.diskTotal)}`, used / stats.diskTotal]);
+  }
+
+  return (
+    <section className="card space-y-3">
+      {rows.map(([label, text, share]) => (
+        <div key={label}>
+          <div className="flex justify-between">
+            <span className="text-white/40">{label}</span>
+            <span>{text}</span>
+          </div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded bg-white/10">
+            <div className="h-full bg-white/60" style={{ width: `${Math.min(100, share * 100)}%` }} />
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
 
 export default function Dashboard({ status }: { status: ListeningStatus }) {
   const [data, setData] = useState<[AppInfo, Settings, ShortcutStatus, Microphone[]]>();
@@ -61,6 +100,8 @@ export default function Dashboard({ status }: { status: ListeningStatus }) {
 
   return (
     <div className="space-y-4 text-sm">
+      <SystemLoad />
+
       <dl className="card space-y-3">
         {rows.map(([label, value]) => (
           <div key={label}>
