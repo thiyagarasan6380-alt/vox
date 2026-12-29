@@ -12,6 +12,7 @@ export interface Settings {
   onlineProvider: "gemini" | "openai";
   geminiModel: string;
   openaiModel: string;
+  voiceReplies: boolean;
   whisperModel: "tiny" | "base";
   microphone: string | null;
   approvedFolders: string[];
@@ -63,6 +64,7 @@ export const backend = {
   speechModelStatus: (model: SpeechModel) => invoke<ModelStatus>("speech_model_status", { model }),
   localAiStatus: () => invoke<string>("local_ai_status"),
   onlineAiStatus: () => invoke<string>("online_ai_status"),
+  testVoice: () => invoke<string>("test_voice"),
   downloadSpeechModel: (model: SpeechModel) => invoke<void>("download_speech_model", { model }),
   deleteSpeechModel: (model: SpeechModel) => invoke<void>("delete_speech_model", { model }),
   getSettings: () => invoke<Settings>("get_settings"),

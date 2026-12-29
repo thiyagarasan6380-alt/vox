@@ -7,7 +7,7 @@ use crate::{
     config::{AiMode, Settings},
     platform::{self, ShortcutMethod, ShortcutStatus},
     security::permissions::{Action, Decision, Gate, Prompt},
-    speech::{engine, model::ModelStore},
+    speech::{engine, model::ModelStore, tts::Speaker},
 };
 pub mod intent;
 
@@ -47,6 +47,7 @@ pub fn activate(app: &AppHandle) {
 }
 
 pub fn listen(app: &AppHandle) {
+    app.state::<Speaker>().stop();
     let settings = app
         .state::<AppState>()
         .db
@@ -75,6 +76,10 @@ pub fn listen(app: &AppHandle) {
                     command(&handle.state::<Gate>(), &text, &folders, &ai_setup, || {
                         hide_for_capture(&handle)
                     });
+                match &confirm {
+                    Some(prompt) => speak(&handle, format!("Please confirm. {}", prompt.summary)),
+                    None => speak(&handle, result.clone()),
+                }
                 Outcome {
                     message: format!("{result} (heard in {seconds:.1} s)"),
                     transcript: Some(text),
@@ -93,6 +98,25 @@ pub fn listen(app: &AppHandle) {
                 Event::Level(level) => events.emit("vox://level", level),
             };
         });
+}
+
+/// Says it aloud in the background, if the user turned spoken replies on.
+pub fn speak(app: &AppHandle, text: String) {
+    let enabled = app
+        .state::<AppState>()
+        .db
+        .lock()
+        .ok()
+        .and_then(|db| db.load_settings().ok())
+        .is_some_and(|s| s.voice_replies);
+    if enabled {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            if let Err(e) = app.state::<Speaker>().say(&text) {
+                eprintln!("speech: {e}");
+            }
+        });
+    }
 }
 
 /// Keeps VOX itself out of the screenshot. The shortcut brings it back.

@@ -73,6 +73,8 @@ pub struct Settings {
     pub gemini_model: String,
     pub openai_model: String,
     pub whisper_model: WhisperModel,
+    /// Say results aloud through Piper.
+    pub voice_replies: bool,
     pub language: Language,
     /// The only places where VOX may create, open, move or delete files.
     pub approved_folders: Vec<PathBuf>,
@@ -91,6 +93,7 @@ impl Default for Settings {
             gemini_model: "gemini-3.5-flash-lite".into(),
             openai_model: "gpt-6-luna".into(),
             whisper_model: WhisperModel::Base,
+            voice_replies: false,
             language: Language::En,
             approved_folders: default_folders(),
             microphone: None,

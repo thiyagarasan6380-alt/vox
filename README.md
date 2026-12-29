@@ -47,6 +47,20 @@ press **Test online AI**. Online mode sends the text of commands VOX does not kn
 provider. Hybrid asks Ollama first and goes online only if that finds nothing. Audio and files
 are never sent. The provider may charge for requests.
 
+## Spoken replies (optional)
+
+VOX speaks through [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0), installed
+separately and run on this computer:
+
+```bash
+sudo apt install -y python3-venv
+python3 -m venv ~/.local/share/vox-piper
+~/.local/share/vox-piper/bin/pip install piper-tts
+~/.local/share/vox-piper/bin/python -m piper.download_voices en_US-lessac-medium --data-dir ~/.local/share/vox-piper/voices
+```
+
+Then press **Test voice** in Settings, tick **Speak replies** and save. Ubuntu only for now.
+
 ## Uninstall
 
 Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppImage).

@@ -50,6 +50,11 @@ pub fn run() {
             app.manage(audio::Recorder::default());
             app.manage(security::permissions::Gate::default());
             app.manage(speech::model::ModelStore::new(dir.join("models")));
+            let home = app.path().home_dir()?;
+            app.manage(speech::tts::Speaker::new(
+                &home.join(".local/share/vox-piper"),
+                app.path().app_cache_dir()?.join("speech"),
+            ));
             if std::env::args().any(|a| a == "--activate") {
                 assistant::listen(app.handle());
             }
@@ -85,6 +90,7 @@ pub fn run() {
             commands::cancel_action,
             commands::local_ai_status,
             commands::online_ai_status,
+            commands::test_voice,
         ])
         .run(tauri::generate_context!())
         .expect("VOX could not start");

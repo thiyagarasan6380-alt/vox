@@ -130,6 +130,11 @@ export default function SettingsPage() {
             <option value="kn">Kannada</option>
           </select>
         </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={form.voiceReplies} onChange={(e) => set({ voiceReplies: e.target.checked })} />
+          Speak replies
+        </label>
+        <AiCheck label="Test voice" check={backend.testVoice} />
         <label className="block">
           Folders VOX may use (one per line)
           <textarea

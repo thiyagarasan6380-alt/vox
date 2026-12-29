@@ -180,6 +180,7 @@ pub async fn confirm_action(
         });
     let message = result.clone().unwrap_or_else(|e| e);
     close_question(&app, id, &message);
+    crate::assistant::speak(&app, message);
     result
 }
 
@@ -236,4 +237,16 @@ pub async fn online_ai_status(state: tauri::State<'_, AppState>) -> Result<Strin
     let settings = lock(&state.db)?.load_settings().map_err(storage)?;
     let (provider, model) = settings.online();
     crate::ai::online_status(provider, model).await
+}
+
+/// Speaks a sample sentence, or says what is still missing.
+#[tauri::command]
+pub async fn test_voice(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<crate::speech::tts::Speaker>()
+            .say("Hello, I am VOX. Voice replies are ready.")
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok("Did you hear it? Tick \"Speak replies\" and save.".into())
 }
