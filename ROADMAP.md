@@ -17,11 +17,11 @@
 | 13 | Dashboard, history, privacy controls | Built on Ubuntu |
 | 14 | Optimise, test, package | Login start and Ubuntu package done; Windows untested, speed not yet measured |
 
-## Ultron features (after step 14)
+## Neo features (after step 14)
 
 | # | Feature | Status |
 |---|---------|--------|
-| J1 | Conversation and personality, renamed to Ultron | Built; test with real models |
+| J1 | Conversation and personality, renamed to Neo | Built; test with real models |
 | J2 | System monitor (CPU, RAM, storage) | Built on Ubuntu |
 | J3 | Explain copied terminal errors | Built on Ubuntu; test with real models |
 | J4 | Remember projects and learning progress | Built; test by voice |

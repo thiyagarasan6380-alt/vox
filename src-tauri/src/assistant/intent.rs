@@ -28,6 +28,9 @@ fn normalize(text: &str) -> (Vec<String>, Vec<String>) {
         &["hey", "ultron"][..],
         &["ok", "ultron"],
         &["ultron"],
+        &["hey", "neo"],
+        &["ok", "neo"],
+        &["neo"],
         &["hey", "vox"],
         &["vox"],
         &["can", "you"],
@@ -250,8 +253,7 @@ pub fn unsupported(text: &str) -> Option<&'static str> {
             "minimize", "minimise", "maximize", "maximise", "close", "switch",
         ]
         .contains(&words[0].as_str());
-    about_windows
-        .then_some("Ultron cannot control other apps' windows. Ubuntu's Wayland blocks it.")
+    about_windows.then_some("Neo cannot control other apps' windows. Ubuntu's Wayland blocks it.")
 }
 
 /// Returns `None` when the words are not one of the known commands.
@@ -383,7 +385,7 @@ mod tests {
         let url = |u: &str| Some(Action::OpenUrl(u.into()));
         assert_eq!(parse("Open Firefox."), app("firefox"));
         assert_eq!(
-            parse("Hey Ultron, can you open the Calculator for me please?"),
+            parse("Hey Neo, can you open the Calculator for me please?"),
             app("calculator")
         );
         assert_eq!(
@@ -515,7 +517,7 @@ mod tests {
         use SystemPart::*;
         for (text, part) in [
             ("How much RAM and storage am I using?", MemoryAndStorage),
-            ("Ultron, what's my CPU usage?", Cpu),
+            ("Neo, what's my CPU usage?", Cpu),
             ("How much memory is free?", Memory),
             ("Check disk space", Storage),
             ("How is my computer doing?", All),
@@ -538,7 +540,7 @@ mod tests {
     fn reads_the_clipboard_only_when_asked_about_an_error() {
         for yes in [
             "Explain this error.",
-            "Ultron, what does this error mean?",
+            "Neo, what does this error mean?",
             "Help me fix the terminal error",
         ] {
             assert!(asks_to_explain(yes), "{yes}");
@@ -557,7 +559,7 @@ mod tests {
     fn saves_notes_only_on_explicit_words() {
         use NoteRequest::*;
         assert_eq!(
-            parse_note("Ultron, remember that I am learning Rust ownership."),
+            parse_note("Neo, remember that I am learning Rust ownership."),
             Some(Save("I am learning Rust ownership".into()))
         );
         assert_eq!(

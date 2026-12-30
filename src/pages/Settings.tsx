@@ -89,7 +89,7 @@ export default function SettingsPage() {
           <>
             <p className="text-white/60">
               {form.aiMode === "online"
-                ? "Commands that Ultron does not know by itself are sent as text to the provider below."
+                ? "Commands that Neo does not know by itself are sent as text to the provider below."
                 : "Commands that the local AI cannot work out are sent as text to the provider below."}
               {" "}Your audio and files are not sent.
             </p>
@@ -146,10 +146,10 @@ export default function SettingsPage() {
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={form.startAtLogin} onChange={(e) => set({ startAtLogin: e.target.checked })} />
-          Start Ultron when I log in
+          Start Neo when I log in
         </label>
         <label className="block">
-          Folders Ultron may use (one per line)
+          Folders Neo may use (one per line)
           <textarea
             className="field"
             rows={3}

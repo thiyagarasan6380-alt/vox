@@ -1,7 +1,7 @@
 {
   "name": "vox",
   "private": true,
-  "version": "1.4.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,10 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@fontsource/orbitron": "^6.0.0",
+    "@fontsource/rajdhani": "^6.0.0",
     "@tauri-apps/api": "^2",
+    "framer-motion": "^15.0.3",
     "lucide-react": "^1",
     "react": "^19",
     "react-dom": "^19"

@@ -13,6 +13,8 @@ pub struct Stats {
     /// The disk that holds the home folder. Zero when it cannot be found.
     pub disk_free: u64,
     pub disk_total: u64,
+    /// Seconds since the computer started.
+    pub uptime: u64,
 }
 
 /// Takes a fraction of a second, because processor use is measured between two readings.
@@ -38,6 +40,7 @@ pub fn read(home: Option<&Path>) -> Result<Stats, String> {
         memory_total: system.total_memory(),
         disk_free: disk.map_or(0, |d| d.available_space()),
         disk_total: disk.map_or(0, |d| d.total_space()),
+        uptime: System::uptime().unwrap_or(0),
     })
 }
 

@@ -1,6 +1,6 @@
 //! Spoken replies through Piper, a separate program the user installs.
 //!
-//! Ultron runs it as its own process and passes the words on standard input, never as arguments.
+//! Neo runs it as its own process and passes the words on standard input, never as arguments.
 //! Nothing leaves the computer.
 use std::{
     io::Write,
@@ -63,7 +63,7 @@ impl Speaker {
         Ok(())
     }
 
-    /// Stops speaking, so Ultron never records its own voice.
+    /// Stops speaking, so Neo never records its own voice.
     pub fn stop(&self) {
         self.turn.fetch_add(1, Ordering::SeqCst);
         if let Some(child) = self.running.lock().ok().and_then(|mut c| c.take()) {

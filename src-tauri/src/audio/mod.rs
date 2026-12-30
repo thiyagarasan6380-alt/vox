@@ -1,4 +1,4 @@
-//! Microphone capture. A stream exists only while Ultron is listening, and audio stays in memory.
+//! Microphone capture. A stream exists only while Neo is listening, and audio stays in memory.
 use crate::security::permissions::Prompt;
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
@@ -156,6 +156,21 @@ impl Recorder {
         inner.status.confirm = None;
         inner.status.message = message.into();
         Some(inner.status.clone())
+    }
+
+    /// Records the result of a command that was not spoken.
+    pub fn publish(&self, outcome: Outcome) -> Status {
+        let mut inner = lock(&self.0);
+        // A recording that began meanwhile keeps its own status.
+        if inner.stop.is_none() {
+            inner.status = Status {
+                listening: false,
+                message: outcome.message,
+                transcript: outcome.transcript,
+                confirm: outcome.confirm,
+            };
+        }
+        inner.status.clone()
     }
 
     /// Forgets the last message and transcript.

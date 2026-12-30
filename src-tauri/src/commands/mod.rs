@@ -34,12 +34,12 @@ pub struct AppInfo {
 fn lock<T>(mutex: &Mutex<T>) -> Result<MutexGuard<'_, T>, String> {
     mutex
         .lock()
-        .map_err(|_| "Ultron hit an internal error. Please restart it.".to_string())
+        .map_err(|_| "Neo hit an internal error. Please restart it.".to_string())
 }
 
 fn storage<E: std::fmt::Display>(error: E) -> String {
     eprintln!("database: {error}");
-    "Could not access the Ultron database.".into()
+    "Could not access the Neo database.".into()
 }
 
 #[tauri::command]
@@ -167,7 +167,7 @@ pub async fn request_clear_data(gate: State<'_, Gate>) -> Result<Prompt, String>
     match gate.request(Action::ClearData, &[])? {
         Decision::Ask { id, summary } => Ok(Prompt { id, summary }),
         // Refuse rather than run without a question, should the rules ever change.
-        Decision::Run(_) => Err("Ultron will not clear data without asking.".into()),
+        Decision::Run(_) => Err("Neo will not clear data without asking.".into()),
     }
 }
 
@@ -261,7 +261,7 @@ pub async fn online_ai_status(state: tauri::State<'_, AppState>) -> Result<Strin
 pub async fn test_voice(app: AppHandle) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<crate::speech::tts::Speaker>()
-            .say("Ultron online. All systems are at your disposal.")
+            .say("Neo online. All systems are at your disposal.")
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -277,7 +277,7 @@ pub async fn list_history(state: State<'_, AppState>) -> Result<Vec<Entry>, Stri
 pub async fn request_clear_history(gate: State<'_, Gate>) -> Result<Prompt, String> {
     match gate.request(Action::ClearHistory, &[])? {
         Decision::Ask { id, summary } => Ok(Prompt { id, summary }),
-        Decision::Run(_) => Err("Ultron will not delete history without asking.".into()),
+        Decision::Run(_) => Err("Neo will not delete history without asking.".into()),
     }
 }
 
@@ -300,4 +300,12 @@ pub async fn delete_note(state: State<'_, AppState>, id: i64) -> Result<(), Stri
     lock(&state.db)?.delete_note(id).map_err(storage)?;
     crate::ai::chat::forget();
     Ok(())
+}
+
+/// The command box. Runs exactly what speaking the same words would.
+#[tauri::command]
+pub async fn run_text(app: AppHandle, text: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || assistant::run_text(&app, &text))
+        .await
+        .map_err(|e| e.to_string())?
 }

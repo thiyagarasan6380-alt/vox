@@ -1,4 +1,4 @@
-//! Ultron core. Modules marked "not implemented" are reserved for later roadmap steps.
+//! Neo core. Modules marked "not implemented" are reserved for later roadmap steps.
 mod ai;
 mod assistant;
 mod audio;
@@ -104,7 +104,8 @@ pub fn run() {
             commands::system_stats,
             commands::list_notes,
             commands::delete_note,
+            commands::run_text,
         ])
         .run(tauri::generate_context!())
-        .expect("Ultron could not start");
+        .expect("Neo could not start");
 }

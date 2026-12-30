@@ -9,7 +9,7 @@ const MIN_SAMPLES: usize = SAMPLE_RATE * 5 / 4;
 /// Names Whisper would otherwise mishear. Deliberately no commands: on silence Whisper can
 /// repeat its hint, and that must never become an action.
 const VOCABULARY: &str =
-    "Ultron, Firefox, Brave, Visual Studio Code, YouTube, GitHub, Ubuntu, RAM, CPU, Rust, Java.";
+    "Neo, Firefox, Brave, Visual Studio Code, YouTube, GitHub, Ubuntu, RAM, CPU, Rust, Java.";
 
 /// Turns 16 kHz mono audio into text. Returns an empty string if no words were found.
 pub fn transcribe(model: &Path, language: &str, audio: &[f32]) -> Result<String, String> {

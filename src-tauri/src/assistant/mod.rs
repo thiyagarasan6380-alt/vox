@@ -14,6 +14,7 @@ use crate::{
 pub mod intent;
 use intent::NoteRequest;
 
+use serde::Serialize;
 use std::{
     path::PathBuf,
     sync::Mutex,
@@ -26,7 +27,7 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
-/// Whether closing the window keeps Ultron running (true only if the tray exists).
+/// Whether closing the window keeps Neo running (true only if the tray exists).
 pub struct Background(pub bool);
 
 pub fn show(app: &AppHandle) {
@@ -49,23 +50,96 @@ pub fn activate(app: &AppHandle) {
     }
 }
 
-pub fn listen(app: &AppHandle) {
-    app.state::<Speaker>().stop();
-    let settings = app
-        .state::<AppState>()
+fn settings_of(app: &AppHandle) -> Settings {
+    app.state::<AppState>()
         .db
         .lock()
         .ok()
         .and_then(|db| db.load_settings().ok())
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+/// What the interface needs to add one exchange to the transcript.
+#[derive(Clone, Serialize)]
+struct Reply {
+    heard: String,
+    reply: String,
+    millis: u64,
+}
+
+/// Works out and carries out one command, whether it was spoken or typed.
+/// `started` is when the user finished giving it.
+fn respond(app: &AppHandle, settings: &Settings, text: String, started: Instant) -> Outcome {
+    // A failed emit only means the window is closing.
+    let _ = app.emit("vox://thinking", true);
+    let mut source = "Built-in";
+    let (result, confirm) = match intent::parse_note(&text) {
+        Some(request) => (notebook(app, request), None),
+        None => {
+            let mut ai_setup = ai_setup(settings);
+            ai_setup.notes = saved_notes(app);
+            command(
+                &app.state::<Gate>(),
+                &text,
+                &settings.approved_folders,
+                &ai_setup,
+                settings.automation_enabled,
+                &mut source,
+                || hide_for_capture(app),
+            )
+        }
+    };
+    if settings.save_history {
+        record(app, |db| db.add_history(&text, &result, source));
+    }
+    let _ = app.emit("vox://thinking", false);
+    let _ = app.emit(
+        "vox://reply",
+        Reply {
+            heard: text.clone(),
+            reply: result.clone(),
+            millis: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        },
+    );
+    match &confirm {
+        Some(prompt) => speak(app, format!("Please confirm. {}", prompt.summary)),
+        // Only the summary of a long answer is read aloud.
+        None => speak(
+            app,
+            result.split("\n\n").next().unwrap_or_default().to_string(),
+        ),
+    }
+    Outcome {
+        message: result,
+        transcript: Some(text),
+        confirm,
+    }
+}
+
+/// A command typed into the window.
+pub fn run_text(app: &AppHandle, text: &str) -> Result<(), String> {
+    let text: String = text.trim().chars().take(500).collect();
+    if text.is_empty() {
+        return Ok(());
+    }
+    if app.state::<Recorder>().is_listening() {
+        return Err("Stop listening before typing a command.".into());
+    }
+    app.state::<Speaker>().stop();
+    let outcome = respond(app, &settings_of(app), text, Instant::now());
+    let status = app.state::<Recorder>().publish(outcome);
+    let _ = app.emit("vox://listening", status);
+    Ok(())
+}
+
+pub fn listen(app: &AppHandle) {
+    app.state::<Speaker>().stop();
+    let settings = settings_of(app);
+    let microphone = settings.microphone.clone();
     let model = app.state::<ModelStore>().path(settings.whisper_model);
-    let folders = settings.approved_folders.clone();
     let handle = app.clone();
     let language = settings.language.code();
-    let ai_setup = ai_setup(&settings);
-    let save_history = settings.save_history;
     let finish = move |samples: Vec<f32>| {
-        let mut ai_setup = ai_setup;
         if !model.is_file() {
             let recorded = audio::summary(&samples);
             return Outcome::message(format!(
@@ -73,48 +147,18 @@ pub fn listen(app: &AppHandle) {
             ));
         }
         let started = Instant::now();
-        match engine::transcribe(&model, language, &samples) {
+        let _ = handle.emit("vox://thinking", true);
+        let outcome = match engine::transcribe(&model, language, &samples) {
             Ok(text) if text.is_empty() => Outcome::message("No words were recognised. Try again."),
-            Ok(text) => {
-                let seconds = started.elapsed().as_secs_f32();
-                let mut source = "Built-in";
-                let (result, confirm) = match intent::parse_note(&text) {
-                    Some(request) => (notebook(&handle, request), None),
-                    None => {
-                        ai_setup.notes = saved_notes(&handle);
-                        command(
-                            &handle.state::<Gate>(),
-                            &text,
-                            &folders,
-                            &ai_setup,
-                            &mut source,
-                            || hide_for_capture(&handle),
-                        )
-                    }
-                };
-                if save_history {
-                    record(&handle, |db| db.add_history(&text, &result, source));
-                }
-                match &confirm {
-                    Some(prompt) => speak(&handle, format!("Please confirm. {}", prompt.summary)),
-                    // Only the summary of a long answer is read aloud.
-                    None => speak(
-                        &handle,
-                        result.split("\n\n").next().unwrap_or_default().to_string(),
-                    ),
-                }
-                Outcome {
-                    message: format!("{result} (heard in {seconds:.1} s)"),
-                    transcript: Some(text),
-                    confirm,
-                }
-            }
+            Ok(text) => respond(&handle, &settings, text, started),
             Err(message) => Outcome::message(message),
-        }
+        };
+        let _ = handle.emit("vox://thinking", false);
+        outcome
     };
     let events = app.clone();
     app.state::<Recorder>()
-        .start(settings.microphone, finish, move |event| {
+        .start(microphone, finish, move |event| {
             // A failed emit only means the window is closing.
             let _ = match event {
                 Event::Status(status) => events.emit("vox://listening", status),
@@ -135,14 +179,17 @@ pub fn speak(app: &AppHandle, text: String) {
     if enabled {
         let app = app.clone();
         std::thread::spawn(move || {
+            // These only drive the animation.
+            let _ = app.emit("vox://speaking", true);
             if let Err(e) = app.state::<Speaker>().say(&text) {
                 eprintln!("speech: {e}");
             }
+            let _ = app.emit("vox://speaking", false);
         });
     }
 }
 
-/// Keeps Ultron itself out of the screenshot. The shortcut brings it back.
+/// Keeps Neo itself out of the screenshot. The shortcut brings it back.
 fn hide_for_capture(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
@@ -157,11 +204,20 @@ fn command(
     text: &str,
     folders: &[PathBuf],
     ai_setup: &ai::Setup,
+    pilot: bool,
     source: &mut &'static str,
     before_capture: impl Fn(),
 ) -> (String, Option<Prompt>) {
     let mut note = None;
-    let planned = understand(text, ai_setup, source).and_then(|understood| match understood {
+    let understood = understand(text, ai_setup, source).and_then(|understood| {
+        let acts = matches!(understood, Understood::Do(_) | Understood::File(_));
+        if acts && !pilot {
+            Err("Pilot mode is off, Sir, so I will not act on the computer.".into())
+        } else {
+            Ok(understood)
+        }
+    });
+    let planned = understood.and_then(|understood| match understood {
         Understood::File(request) => files::plan(request, folders),
         Understood::Say(words) => Ok(files::Plan::Reply(words)),
         Understood::System(part) => monitor::read(home_folder().as_deref())
@@ -197,7 +253,7 @@ pub fn home_folder() -> Option<PathBuf> {
     std::env::var_os(name).map(PathBuf::from)
 }
 
-/// When Ultron last opened YouTube. Kept in memory only: Ultron cannot see the browser's tabs.
+/// When Neo last opened YouTube. Kept in memory only: Neo cannot see the browser's tabs.
 static YOUTUBE_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
 const FOLLOW_UP: Duration = Duration::from_secs(10 * 60);
 
@@ -377,12 +433,12 @@ pub fn apply_shortcut(app: &AppHandle, accelerator: &str) -> ShortcutStatus {
 }
 
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open Ultron", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Open Neo", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &quit])?;
     let mut tray = TrayIconBuilder::new()
         .menu(&menu)
-        .tooltip("Ultron")
+        .tooltip("Neo")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),
             "quit" => app.exit(0),

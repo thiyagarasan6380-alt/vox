@@ -143,7 +143,7 @@ pub async fn online_status(provider: Provider, model: &str) -> Result<String, St
     }
 }
 
-/// Asks the local model what was meant. `Ok(None)` means it is not something Ultron does.
+/// Asks the local model what was meant. `Ok(None)` means it is not something Neo does.
 pub async fn understand(url: &str, model: &str, text: &str) -> Result<Option<Understood>, String> {
     let body = json!({
         "model": model,

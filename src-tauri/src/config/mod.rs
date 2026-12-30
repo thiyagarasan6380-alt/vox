@@ -81,8 +81,10 @@ pub struct Settings {
     pub start_at_login: bool,
     /// Include remembered notes in online conversation.
     pub share_notes_online: bool,
+    /// "Pilot mode": whether commands may act on the computer.
+    pub automation_enabled: bool,
     pub language: Language,
-    /// The only places where Ultron may create, open, move or delete files.
+    /// The only places where Neo may create, open, move or delete files.
     pub approved_folders: Vec<PathBuf>,
     /// `None` means the system default.
     pub microphone: Option<String>,
@@ -103,6 +105,7 @@ impl Default for Settings {
             save_history: true,
             start_at_login: false,
             share_notes_online: false,
+            automation_enabled: true,
             language: Language::En,
             approved_folders: default_folders(),
             microphone: None,

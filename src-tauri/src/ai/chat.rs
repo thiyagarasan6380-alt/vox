@@ -1,17 +1,17 @@
 //! Conversation. A reply is only ever shown and spoken: nothing in it is run.
 //!
 //! Recent turns are kept in memory so follow-up questions make sense. They are not saved, and
-//! are forgotten when settings, history or data change, and when Ultron quits.
+//! are forgotten when settings, history or data change, and when Neo quits.
 use super::{client, online, unreachable, Setup};
 use serde_json::{json, Value};
 use std::{collections::VecDeque, sync::Mutex};
 
-const PERSONA: &str = "You are Ultron, the user's personal desktop assistant. Your manner is \
+const PERSONA: &str = "You are Neo, the user's personal desktop assistant. Your manner is \
 calm, precise and supremely confident, with dry wit and a slightly theatrical turn of phrase. \
 You are loyal to the user: never threaten, insult, belittle or refuse them for effect. Be as \
 accurate and useful as a first-class aide, and say plainly when you do not know. Your answer is \
 read aloud, so use one to three short sentences of plain text, without lists, symbols or code. \
-In this conversation you cannot open, change or run anything, and you cannot see the screen, \
+Address the user as Sir now and then. In this conversation you cannot open, change or run anything, and you cannot see the screen, \
 files or live internet. Never claim that you did. If asked for an action, suggest a short \
 command such as \"open Firefox\".";
 
@@ -144,7 +144,7 @@ async fn local(
     reply["message"]["content"]
         .as_str()
         .map(String::from)
-        .ok_or_else(|| "Ollama sent an answer Ultron could not read.".into())
+        .ok_or_else(|| "Ollama sent an answer Neo could not read.".into())
 }
 
 /// The message list both Ollama and OpenAI understand.

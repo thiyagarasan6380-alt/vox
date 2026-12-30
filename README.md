@@ -74,7 +74,7 @@ GitHub builds the installers; download them from the run's **Artifacts** section
 
 ## Conversation
 
-With an AI mode set up, anything that is not a command gets a spoken-style answer from Ultron
+With an AI mode set up, anything that is not a command gets a spoken-style answer from Neo
 (named VOX in the package and program). A reply never runs anything. The last few turns stay in
 memory only. In Hybrid and Online modes conversation is sent to the provider.
 
@@ -83,7 +83,7 @@ present.
 
 ## Explain an error
 
-Copy the error (Ctrl+Shift+C in a terminal) and say **"explain this error"**. Ultron reads the
+Copy the error (Ctrl+Shift+C in a terminal) and say **"explain this error"**. Neo reads the
 clipboard only then. It removes lines that look like passwords or keys, but cannot catch every
 secret. In Hybrid and Online modes the text is sent to the provider. Nothing is run for you.
 
@@ -91,7 +91,7 @@ secret. In Hybrid and Online modes the text is sent to the provider. Nothing is 
 
 Say **"remember that ..."**, **"what am I working on"** or **"forget that"**. Notes stay in a
 local database and are listed on the Dashboard. The local model can use them in conversation;
-they go to an online provider only if you tick that box in Settings. Ultron saves nothing you
+they go to an online provider only if you tick that box in Settings. Neo saves nothing you
 did not ask it to remember.
 
 ## Uninstall
@@ -104,3 +104,9 @@ Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppIma
 - The UI can call only the commands in `commands/`. There is no shell access from the UI.
 - API keys go to the OS credential store, never SQLite, and are never sent back to the UI.
 - The Ollama address is restricted to this computer.
+
+## Interface
+
+Neo's main screen shows the transcript, the animated neural core, live system readings and the
+assistant status. Type in the command bar or use the microphone. **Pilot** off means Neo will not
+act on the computer. Hands-free mode and image understanding are not built yet.

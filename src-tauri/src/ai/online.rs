@@ -167,5 +167,5 @@ async fn send(
             }
         });
     }
-    content(provider, &reply).ok_or_else(|| format!("{who} sent an answer Ultron could not read."))
+    content(provider, &reply).ok_or_else(|| format!("{who} sent an answer Neo could not read."))
 }
