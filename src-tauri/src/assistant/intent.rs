@@ -67,6 +67,30 @@ pub fn is_greeting(text: &str) -> bool {
         .all(|w| ["hey", "hi", "hello", "neo", "ok", "okay"].contains(&w.as_str()))
 }
 
+/// What to look up and summarise, as opposed to "search for", which opens the browser.
+pub fn parse_lookup(text: &str) -> Option<String> {
+    const LEADS: [&[&str]; 14] = [
+        &["look", "up"],
+        &["research"],
+        &["find", "out", "about"],
+        &["find", "information", "about"],
+        &["find", "information", "on"],
+        &["search", "the", "web", "for"],
+        &["search", "the", "internet", "for"],
+        &["search", "online", "for"],
+        &["what's", "the", "latest", "on"],
+        &["what's", "the", "latest", "about"],
+        &["what", "is", "the", "latest", "on"],
+        &["latest", "news", "about"],
+        &["latest", "news", "on"],
+        &["news", "about"],
+    ];
+    let (lower, spoken) = normalize(text);
+    let words: Vec<&str> = lower.iter().map(String::as_str).collect();
+    let lead = LEADS.iter().find(|lead| words.starts_with(lead))?;
+    (spoken.len() > lead.len()).then(|| spoken[lead.len()..].join(" "))
+}
+
 /// File commands always say "file", "folder" or "document", except rename and move.
 pub fn parse_file(text: &str) -> Option<FileRequest> {
     let (lower, spoken) = normalize(text);
@@ -386,6 +410,20 @@ fn is_domain(word: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tells_looking_up_from_opening_a_search() {
+        assert_eq!(
+            parse_lookup("Neo, look up Rust ownership."),
+            Some("Rust ownership".into())
+        );
+        assert_eq!(
+            parse_lookup("search the web for Ubuntu 26.04"),
+            Some("Ubuntu 26.04".into())
+        );
+        assert_eq!(parse_lookup("search for cats"), None);
+        assert_eq!(parse_lookup("look up"), None);
+    }
 
     #[test]
     fn a_greeting_is_not_a_command() {

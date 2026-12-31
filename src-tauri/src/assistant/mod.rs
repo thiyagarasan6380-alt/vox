@@ -291,6 +291,16 @@ fn understand(
     if let Some(request) = intent::parse_file(text) {
         return Ok(Understood::File(request));
     }
+    if let Some(query) = intent::parse_lookup(text) {
+        *source = "Sent online";
+        let mut sent_online = false;
+        return tauri::async_runtime::block_on(ai::search::look_up(
+            ai_setup,
+            &query,
+            &mut sent_online,
+        ))
+        .map(Understood::Say);
+    }
     if intent::asks_to_explain(text) {
         return explain(ai_setup, source).map(Understood::Say);
     }

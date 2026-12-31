@@ -12,6 +12,7 @@ fn name(provider: Provider) -> &'static str {
     match provider {
         Provider::Gemini => "Gemini",
         Provider::OpenAi => "OpenAI",
+        Provider::Tavily => "Tavily",
     }
 }
 
@@ -24,6 +25,8 @@ fn base(provider: Provider) -> &'static str {
     match provider {
         Provider::Gemini => GEMINI,
         Provider::OpenAi => OPENAI,
+        // Search only; see `search`.
+        Provider::Tavily => "",
     }
 }
 
@@ -103,6 +106,8 @@ fn request(
             }
             ("/v1/chat/completions".into(), body)
         }
+        // Never a language model.
+        Provider::Tavily => (String::new(), Value::Null),
     }
 }
 
@@ -118,6 +123,7 @@ fn content(provider: Provider, reply: &Value) -> Option<String> {
         Provider::OpenAi => reply["choices"][0]["message"]["content"]
             .as_str()
             .map(String::from),
+        Provider::Tavily => None,
     }
 }
 
@@ -140,7 +146,9 @@ async fn send(
         .header("Content-Type", "application/json");
     let builder = match provider {
         Provider::Gemini => builder.header("x-goog-api-key", key),
-        Provider::OpenAi => builder.header("Authorization", format!("Bearer {key}")),
+        Provider::OpenAi | Provider::Tavily => {
+            builder.header("Authorization", format!("Bearer {key}"))
+        }
     };
     let offline = |_| format!("Could not reach {who}. Check your internet connection.");
     let response = builder

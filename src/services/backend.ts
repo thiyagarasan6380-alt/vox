@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type AiMode = "local" | "online" | "hybrid";
-export type Provider = "gemini" | "openai";
+export type Provider = "gemini" | "openai" | "tavily";
 
 export interface Settings {
   shortcut: string;

@@ -159,7 +159,7 @@ pub(super) fn messages(system: &str, past: &[(String, String)], text: &str) -> V
 }
 
 /// Plain text of a length that is comfortable to hear.
-fn tidy(answer: &str) -> String {
+pub(super) fn tidy(answer: &str) -> String {
     let plain = answer.replace(['*', '`', '#'], "");
     let plain = plain.split_whitespace().collect::<Vec<_>>().join(" ");
     if plain.chars().count() <= MAX_CHARS {

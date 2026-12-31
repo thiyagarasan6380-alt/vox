@@ -8,15 +8,18 @@ use serde::Deserialize;
 pub enum Provider {
     Gemini,
     OpenAi,
+    /// Web search, not a language model.
+    Tavily,
 }
 
 impl Provider {
-    pub const ALL: [Provider; 2] = [Provider::Gemini, Provider::OpenAi];
+    pub const ALL: [Provider; 3] = [Provider::Gemini, Provider::OpenAi, Provider::Tavily];
 
     fn entry(self) -> Result<Entry, String> {
         let name = match self {
             Provider::Gemini => "gemini",
             Provider::OpenAi => "openai",
+            Provider::Tavily => "tavily",
         };
         Entry::new("app.vox.desktop", name).map_err(readable)
     }

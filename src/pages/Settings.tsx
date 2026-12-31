@@ -167,6 +167,10 @@ export default function SettingsPage() {
         <p className="text-white/50">API keys are stored in your system's credential store.</p>
         <ApiKey provider="gemini" label="Gemini" run={run} />
         <ApiKey provider="openai" label="OpenAI" run={run} />
+        <ApiKey provider="tavily" label="Tavily (web search)" run={run} />
+        <p className="text-white/50">
+          "Look up …" sends your search words to Tavily, or to Wikipedia without a key, in any AI mode.
+        </p>
       </section>
 
       <button

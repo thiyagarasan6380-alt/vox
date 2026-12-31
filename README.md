@@ -110,3 +110,9 @@ Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppIma
 Neo's main screen shows the transcript, the animated neural core, live system readings and the
 assistant status. Type in the command bar or use the microphone. **Pilot** off means Neo will not
 act on the computer. Hands-free mode and image understanding are not built yet.
+
+## Web look-up
+
+Say "look up …" or "search the web for …" for a spoken summary with sources. It uses
+[Tavily](https://tavily.com) if you add its key in Settings, otherwise Wikipedia. The search
+words leave your computer, in any AI mode. "search for …" still just opens your browser.
