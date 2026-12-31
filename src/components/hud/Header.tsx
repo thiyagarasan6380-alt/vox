@@ -1,5 +1,6 @@
 import { Database, Settings as Gear } from "lucide-react";
 import { useEffect, useState } from "react";
+import falcon from "../../assets/falcon.svg?no-inline";
 
 export default function Header({ cloud, onMemory, onSettings }: { cloud: boolean; onMemory: () => void; onSettings: () => void }) {
   const [now, setNow] = useState(new Date());
@@ -10,9 +11,12 @@ export default function Header({ cloud, onMemory, onSettings }: { cloud: boolean
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neo/25 px-4 py-2">
-      <div>
-        <h1 className="font-hud text-2xl font-bold tracking-[0.5em] text-neo [text-shadow:0_0_14px_rgb(255_75_53/0.7)]">N·E·O</h1>
-        <p className="text-[10px] tracking-[0.35em] text-white/40">NEURAL INTERFACE · AUTOMATIC</p>
+      <div className="flex items-center gap-3">
+        <img src={falcon} alt="" className="h-11 w-11" />
+        <div>
+          <h1 className="font-hud text-2xl font-bold tracking-[0.5em] text-neo [text-shadow:0_0_14px_rgb(255_75_53/0.7)]">N·E·O</h1>
+          <p className="text-[10px] tracking-[0.35em] text-white/40">NEURAL INTERFACE · AUTOMATIC</p>
+        </div>
       </div>
       <p className="hidden items-center gap-2 text-xs tracking-wider text-white/50 md:flex">
         <span className="h-1.5 w-1.5 rounded-full bg-neo shadow-[0_0_8px_#ff4b35]" />

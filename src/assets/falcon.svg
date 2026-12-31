@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">
+  <defs>
+    <linearGradient id="c" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e02643"/><stop offset="1" stop-color="#720616"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="#0a0506"/>
+  <!-- a falcon in a fast climb: one smooth shape with long sickle wings -->
+  <g transform="translate(256 258) rotate(42) scale(0.84) translate(-256 -262)">
+    <path fill="url(#c)" d="M256 62
+      C274 80 284 104 284 132 C284 152 292 166 312 172
+      C398 190 462 274 446 430
+      C420 342 370 290 298 280
+      C290 320 296 360 322 420
+      C296 404 274 398 256 414
+      C238 398 216 404 190 420
+      C216 360 222 320 214 280
+      C142 290 92 342 66 430
+      C50 274 114 190 200 172
+      C220 166 228 152 228 132
+      C228 104 238 80 256 62 Z"/>
+  </g>
+</svg>
