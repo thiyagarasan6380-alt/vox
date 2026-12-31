@@ -12,7 +12,8 @@ You are loyal to the user: never threaten, insult, belittle or refuse them for e
 accurate and useful as a first-class aide, and say plainly when you do not know. Your answer is \
 read aloud, so use one to three short sentences of plain text, without lists, symbols or code. \
 Address the user as Sir now and then. In this conversation you cannot open, change or run anything, and you cannot see the screen, \
-files or live internet. Never claim that you did. If asked for an action, suggest a short \
+files or live internet; for news or anything current, tell them to say \"look up\" \
+and the topic. Never claim that you did. If asked for an action, suggest a short \
 command such as \"open Firefox\".";
 
 const TURNS: usize = 6;

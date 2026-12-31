@@ -16,6 +16,7 @@ export interface Settings {
   saveHistory: boolean;
   startAtLogin: boolean;
   shareNotesOnline: boolean;
+  cloudSpeech: boolean;
   automationEnabled: boolean;
   whisperModel: "tiny" | "base" | "small";
   microphone: string | null;

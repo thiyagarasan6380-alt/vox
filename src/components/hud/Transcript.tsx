@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, ChevronRight, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Line } from "../../hooks/useAssistant";
+import { compact } from "../../services/text";
 
 export default function Transcript({ log }: { log: Line[] }) {
   const [open, setOpen] = useState(true);
@@ -28,7 +29,7 @@ export default function Transcript({ log }: { log: Line[] }) {
                     {line.at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
                   </span>
                 </p>
-                <p className="select-text whitespace-pre-line break-words">{line.text}</p>
+                <p className="select-text whitespace-pre-line break-words">{compact(line.text)}</p>
               </motion.article>
             ))}
           </AnimatePresence>

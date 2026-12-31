@@ -81,6 +81,8 @@ pub struct Settings {
     pub start_at_login: bool,
     /// Include remembered notes in online conversation.
     pub share_notes_online: bool,
+    /// Turn speech into text with Gemini. Never used in Local mode.
+    pub cloud_speech: bool,
     /// "Pilot mode": whether commands may act on the computer.
     pub automation_enabled: bool,
     pub language: Language,
@@ -105,6 +107,7 @@ impl Default for Settings {
             save_history: true,
             start_at_login: false,
             share_notes_online: false,
+            cloud_speech: false,
             automation_enabled: true,
             language: Language::En,
             approved_folders: default_folders(),

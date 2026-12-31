@@ -87,8 +87,17 @@ pub fn parse_lookup(text: &str) -> Option<String> {
     ];
     let (lower, spoken) = normalize(text);
     let words: Vec<&str> = lower.iter().map(String::as_str).collect();
-    let lead = LEADS.iter().find(|lead| words.starts_with(lead))?;
-    (spoken.len() > lead.len()).then(|| spoken[lead.len()..].join(" "))
+    let rest = |from: usize| (spoken.len() > from).then(|| spoken[from..].join(" "));
+    if let Some(lead) = LEADS.iter().find(|lead| words.starts_with(lead)) {
+        return rest(lead.len());
+    }
+    // "What's the latest Ubuntu version" and "who won ...": only current facts will do.
+    match words.as_slice() {
+        ["what's" | "whats", "the", "latest", ..] => rest(3).map(|q| format!("latest {q}")),
+        ["what", "is", "the", "latest", ..] => rest(4).map(|q| format!("latest {q}")),
+        ["who", "won", _, ..] => rest(0),
+        _ => None,
+    }
 }
 
 /// File commands always say "file", "folder" or "document", except rename and move.
@@ -289,6 +298,42 @@ pub fn unsupported(text: &str) -> Option<&'static str> {
 }
 
 /// Returns `None` when the words are not one of the known commands.
+/// "Go to YouTube and search for ..." and "search for ... on YouTube".
+fn on_a_site(words: &[&str], spoken: &[String]) -> Option<Action> {
+    let prefix = |site: &str| match site {
+        "youtube" => Some(YOUTUBE),
+        "google" => Some(GOOGLE),
+        _ => None,
+    };
+    if let ["search", .., "on" | "in", site] = words {
+        let from = if words.get(1) == Some(&"for") { 2 } else { 1 };
+        let query = spoken.get(from..words.len() - 2)?.join(" ");
+        return (!query.is_empty()).then(|| prefix(site).map(|p| search(p, &query)))?;
+    }
+    // Speech recognition often hears "go to" as "welcome to".
+    let lead = match words {
+        ["go" | "welcome" | "get", "to", ..] => 2,
+        ["open", ..] => 1,
+        _ => return None,
+    };
+    let site = words.get(lead)?;
+    let prefix = prefix(site)?;
+    let mut at = lead + 1;
+    if words.get(at) == Some(&"and") {
+        at += 1;
+    }
+    if words.get(at) == Some(&"search") {
+        at += 1;
+        if words.get(at) == Some(&"for") {
+            at += 1;
+        }
+        let query = spoken.get(at..)?.join(" ");
+        return (!query.is_empty()).then(|| search(prefix, &query));
+    }
+    (words.len() == lead + 1 && lead == 2)
+        .then(|| Action::OpenUrl(format!("https://www.{site}.com")))
+}
+
 pub fn parse(text: &str) -> Option<Action> {
     let (lower, spoken) = normalize(text);
     let words: Vec<&str> = lower.iter().map(String::as_str).collect();
@@ -296,6 +341,10 @@ pub fn parse(text: &str) -> Option<Action> {
 
     if let Some(up) = loudness(&words) {
         return Some(Action::ChangeVolume { up });
+    }
+
+    if let Some(action) = on_a_site(&words, &spoken) {
+        return Some(action);
     }
 
     match words.as_slice() {
@@ -410,6 +459,27 @@ fn is_domain(word: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn searches_on_a_named_site_and_looks_up_current_facts() {
+        let youtube = Some(search(YOUTUBE, "Java tutorial"));
+        for text in [
+            "Welcome to YouTube, and search for Java tutorial.",
+            "go to YouTube and search Java tutorial",
+            "open youtube and search for Java tutorial",
+            "search for Java tutorial on YouTube",
+        ] {
+            assert_eq!(parse(text), youtube, "{text}");
+        }
+        assert_eq!(
+            parse("go to youtube"),
+            Some(Action::OpenUrl("https://www.youtube.com".into()))
+        );
+        assert_eq!(
+            parse_lookup("What's the latest Ubuntu version?"),
+            Some("latest Ubuntu version".into())
+        );
+    }
 
     #[test]
     fn tells_looking_up_from_opening_a_search() {

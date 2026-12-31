@@ -18,7 +18,11 @@ pub fn transcribe(model: &Path, language: &str, audio: &[f32]) -> Result<String,
         .map_err(|e| failed("load", e))?;
     let mut state = context.create_state().map_err(|e| failed("prepare", e))?;
 
-    let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+    let mut params = FullParams::new(SamplingStrategy::BeamSearch {
+        // Trying a few readings at once mishears less than taking the first.
+        beam_size: 3,
+        patience: -1.0,
+    });
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     params.set_n_threads((cores / 2).clamp(1, 4) as i32);
     params.set_language(Some(language));

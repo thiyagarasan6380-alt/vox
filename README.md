@@ -116,3 +116,9 @@ act on the computer. Hands-free mode and image understanding are not built yet.
 Say "look up …" or "search the web for …" for a spoken summary with sources. It uses
 [Tavily](https://tavily.com) if you add its key in Settings, otherwise Wikipedia. The search
 words leave your computer, in any AI mode. "search for …" still just opens your browser.
+
+## Hearing through Gemini
+
+Off by default. In Hybrid or Online mode you can let Gemini turn your speech into text. The
+recording of each command is then sent to Google; on the free plan Google may use it and people
+may review it. If Gemini cannot be reached, the local model is used.

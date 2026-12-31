@@ -9,7 +9,7 @@ use crate::{
     monitor,
     platform::{self, ShortcutMethod, ShortcutStatus},
     security::permissions::{Action, Decision, Gate, Prompt},
-    speech::{engine, model::ModelStore, tts::Speaker},
+    speech::{cloud, engine, model::ModelStore, tts::Speaker},
 };
 pub mod intent;
 use intent::NoteRequest;
@@ -68,8 +68,15 @@ struct Reply {
 }
 
 /// Works out and carries out one command, whether it was spoken or typed.
-/// `started` is when the user finished giving it.
-fn respond(app: &AppHandle, settings: &Settings, text: String, started: Instant) -> Outcome {
+/// `started` is when the user finished giving it. `uploaded` means the recording was
+/// sent away to be turned into text.
+fn respond(
+    app: &AppHandle,
+    settings: &Settings,
+    text: String,
+    started: Instant,
+    uploaded: bool,
+) -> Outcome {
     // A failed emit only means the window is closing.
     let _ = app.emit("vox://thinking", true);
     let mut source = "Built-in";
@@ -89,6 +96,9 @@ fn respond(app: &AppHandle, settings: &Settings, text: String, started: Instant)
             )
         }
     };
+    if uploaded {
+        source = "Sent online";
+    }
     if settings.save_history {
         record(app, |db| db.add_history(&text, &result, source));
     }
@@ -126,7 +136,7 @@ pub fn run_text(app: &AppHandle, text: &str) -> Result<(), String> {
         return Err("Stop listening before typing a command.".into());
     }
     app.state::<Speaker>().stop();
-    let outcome = respond(app, &settings_of(app), text, Instant::now());
+    let outcome = respond(app, &settings_of(app), text, Instant::now(), false);
     let status = app.state::<Recorder>().publish(outcome);
     let _ = app.emit("vox://listening", status);
     Ok(())
@@ -140,7 +150,8 @@ pub fn listen(app: &AppHandle) {
     let handle = app.clone();
     let language = settings.language.code();
     let finish = move |samples: Vec<f32>| {
-        if !model.is_file() {
+        let cloud = settings.cloud_speech && settings.ai_mode != AiMode::Local;
+        if !cloud && !model.is_file() {
             let recorded = audio::summary(&samples);
             return Outcome::message(format!(
                 "{recorded} Download the speech model in Settings to get text."
@@ -148,9 +159,31 @@ pub fn listen(app: &AppHandle) {
         }
         let started = Instant::now();
         let _ = handle.emit("vox://thinking", true);
-        let outcome = match engine::transcribe(&model, language, &samples) {
+        // The local model stays as the fallback if Gemini cannot help.
+        let online = cloud
+            .then(|| {
+                tauri::async_runtime::block_on(cloud::transcribe(
+                    &settings.gemini_model,
+                    language,
+                    &samples,
+                ))
+                .map_err(|e| eprintln!("cloud speech: {e}"))
+                .ok()
+            })
+            .flatten();
+        let uploaded = online.is_some();
+        let heard = match online {
+            Some(text) => Ok(text),
+            None if model.is_file() => engine::transcribe(&model, language, &samples),
+            None => Err(
+                "Gemini could not turn that into text, and no local model is \
+                         downloaded."
+                    .into(),
+            ),
+        };
+        let outcome = match heard {
             Ok(text) if text.is_empty() => Outcome::message("No words were recognised. Try again."),
-            Ok(text) => respond(&handle, &settings, text, started),
+            Ok(text) => respond(&handle, &settings, text, started, uploaded),
             Err(message) => Outcome::message(message),
         };
         let _ = handle.emit("vox://thinking", false);

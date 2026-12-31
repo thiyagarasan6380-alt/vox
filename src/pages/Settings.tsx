@@ -115,6 +115,15 @@ export default function SettingsPage() {
             </label>
           </>
         )}
+        {form.aiMode !== "local" && (
+          <label className="flex items-start gap-2">
+            <input type="checkbox" className="mt-1" checked={form.cloudSpeech} onChange={(e) => set({ cloudSpeech: e.target.checked })} />
+            <span>
+              Hear me with Gemini (more accurate). Each command's voice recording is sent to Google. On the free
+              plan Google may use it and people may review it.
+            </span>
+          </label>
+        )}
         <label className="block">
           Speech model
           <select className="field" value={form.whisperModel} onChange={(e) => set({ whisperModel: e.target.value as Settings["whisperModel"] })}>
