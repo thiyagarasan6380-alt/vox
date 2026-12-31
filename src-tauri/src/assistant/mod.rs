@@ -285,6 +285,9 @@ fn understand(
     ai_setup: &ai::Setup,
     source: &mut &'static str,
 ) -> Result<Understood, String> {
+    if intent::is_greeting(text) {
+        return Ok(Understood::Say("At your service, Sir.".into()));
+    }
     if let Some(request) = intent::parse_file(text) {
         return Ok(Understood::File(request));
     }

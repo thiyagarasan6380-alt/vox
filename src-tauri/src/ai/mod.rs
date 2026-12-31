@@ -198,7 +198,49 @@ fn was_said(part: &str, spoken: &str) -> bool {
     !part.is_empty() && part.iter().all(|w| said.contains(w))
 }
 
+/// A small model will pick an action for almost any sound, such as "volume up" for "hey".
+/// So an action that carries no name is accepted only if the words point to it.
+fn has_cue(action: &str, spoken: &str) -> bool {
+    const SOUND: &[&str] = &[
+        "volume", "sound", "audio", "speaker", "loud", "quiet", "noise", "noisy", "hear", "soft",
+        "low", "mute", "unmute", "silent", "silence", "shut",
+    ];
+    let cues: &[&str] = match action {
+        "volume_up" | "volume_down" | "mute" | "unmute" => SOUND,
+        "lock_screen" => &["lock"],
+        "screenshot" => &["screenshot", "screen", "capture", "snapshot", "picture"],
+        "open_browser" => &["browser", "browse", "internet", "web", "online", "google"],
+        "system_status" => &[
+            "cpu",
+            "processor",
+            "ram",
+            "memory",
+            "disk",
+            "storage",
+            "space",
+            "system",
+            "computer",
+            "laptop",
+            "performance",
+            "status",
+            "slow",
+        ],
+        _ => return true,
+    };
+    spoken
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        // Longer cues also cover endings, as in "louder" or "speakers".
+        .any(|word| {
+            cues.iter()
+                .any(|cue| word == *cue || (cue.len() >= 4 && word.starts_with(cue)))
+        })
+}
+
 fn decide(choice: Choice, spoken: &str) -> Option<Understood> {
+    if !has_cue(&choice.action, spoken) {
+        return None;
+    }
     let name = choice.name.trim().to_string();
     let to = choice.to.trim().to_string();
     let named = || (!name.is_empty()).then(|| name.clone());
@@ -209,11 +251,19 @@ fn decide(choice: Choice, spoken: &str) -> Option<Understood> {
     let place = || (!to.is_empty()).then(|| to.to_lowercase());
 
     Some(match choice.action.as_str() {
-        "open_app" => Understood::Do(Action::OpenApp(named()?.to_lowercase())),
+        "open_app" => Understood::Do(Action::OpenApp(said(&named()?)?.to_lowercase())),
         "open_browser" => Understood::Do(Action::OpenUrl("https://www.google.com".into())),
-        "open_website" => return basic(format!("open {}", named()?)),
-        "web_search" => return basic(format!("search for {}", named()?)),
-        "youtube_search" => return basic(format!("search youtube for {}", named()?)),
+        // The model may add ".com", so only the main part has to have been said.
+        "open_website" => {
+            let site = named()?;
+            let address = site
+                .trim_start_matches("https://")
+                .trim_start_matches("www.");
+            said(address.split('.').next()?)?;
+            return basic(format!("open {site}"));
+        }
+        "web_search" => return basic(format!("search for {}", said(&named()?)?)),
+        "youtube_search" => return basic(format!("search youtube for {}", said(&named()?)?)),
         "volume_up" => Understood::Do(Action::ChangeVolume { up: true }),
         "volume_down" => Understood::Do(Action::ChangeVolume { up: false }),
         "mute" => Understood::Do(Action::Mute(true)),
@@ -297,6 +347,30 @@ mod tests {
                 folder: false
             }))
         );
+    }
+
+    #[test]
+    fn ignores_actions_the_words_do_not_point_to() {
+        for spoken in ["hey", "something fishy", "okay then", "thank you"] {
+            for action in [
+                "volume_up",
+                "volume_down",
+                "mute",
+                "lock_screen",
+                "screenshot",
+            ] {
+                assert_eq!(
+                    answer(action, "", "", spoken),
+                    None,
+                    "{action} for {spoken}"
+                );
+            }
+            assert_eq!(answer("open_app", "Firefox", "", spoken), None);
+            assert_eq!(answer("web_search", "cats", "", spoken), None);
+        }
+        assert!(answer("volume_up", "", "", "make it louder").is_some());
+        assert!(answer("volume_up", "", "", "I can't hear anything").is_some());
+        assert!(answer("open_browser", "", "", "bring up my browser").is_some());
     }
 
     #[test]

@@ -59,6 +59,14 @@ fn normalize(text: &str) -> (Vec<String>, Vec<String>) {
     )
 }
 
+/// Only a greeting or the assistant's name. Answered at once, without any model.
+pub fn is_greeting(text: &str) -> bool {
+    let (words, _) = normalize(text);
+    words
+        .iter()
+        .all(|w| ["hey", "hi", "hello", "neo", "ok", "okay"].contains(&w.as_str()))
+}
+
 /// File commands always say "file", "folder" or "document", except rename and move.
 pub fn parse_file(text: &str) -> Option<FileRequest> {
     let (lower, spoken) = normalize(text);
@@ -378,6 +386,15 @@ fn is_domain(word: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_greeting_is_not_a_command() {
+        for text in ["Hey", "Hello Neo.", "Hey Neo", "neo"] {
+            assert!(is_greeting(text), "{text}");
+        }
+        assert!(!is_greeting("hey open Firefox"));
+        assert!(!is_greeting("something fishy"));
+    }
 
     #[test]
     fn understands_common_commands() {
