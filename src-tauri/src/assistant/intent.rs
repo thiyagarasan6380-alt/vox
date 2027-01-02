@@ -100,6 +100,32 @@ pub fn parse_lookup(text: &str) -> Option<String> {
     }
 }
 
+#[derive(Debug, PartialEq)]
+pub enum CodeRequest {
+    Write(String),
+    Run,
+}
+
+pub fn parse_code(text: &str) -> Option<CodeRequest> {
+    let (lower, _) = normalize(text);
+    let words: Vec<&str> = lower.iter().map(String::as_str).collect();
+    match words.as_slice() {
+        ["run" | "execute", "it" | "that" | "code"]
+        | ["run" | "execute", "the" | "that" | "this", "code" | "program" | "script"] => {
+            Some(CodeRequest::Run)
+        }
+        ["write" | "create" | "generate" | "make", rest @ ..]
+            if rest
+                .iter()
+                .take(5)
+                .any(|w| ["code", "program", "script", "function", "python"].contains(w)) =>
+        {
+            Some(CodeRequest::Write(text.trim().to_string()))
+        }
+        _ => None,
+    }
+}
+
 /// File commands always say "file", "folder" or "document", except rename and move.
 pub fn parse_file(text: &str) -> Option<FileRequest> {
     let (lower, spoken) = normalize(text);
@@ -459,6 +485,16 @@ fn is_domain(word: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recognises_code_requests() {
+        assert_eq!(parse_code("Neo, run it."), Some(CodeRequest::Run));
+        assert_eq!(parse_code("execute the script"), Some(CodeRequest::Run));
+        let write = "Write a Python program that lists primes";
+        assert_eq!(parse_code(write), Some(CodeRequest::Write(write.into())));
+        assert_eq!(parse_code("create a folder called reports"), None);
+        assert_eq!(parse_code("run firefox"), None);
+    }
 
     #[test]
     fn searches_on_a_named_site_and_looks_up_current_facts() {

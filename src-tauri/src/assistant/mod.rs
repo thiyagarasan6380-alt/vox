@@ -14,6 +14,7 @@ use crate::{
 pub mod intent;
 use intent::NoteRequest;
 
+use intent::CodeRequest;
 use serde::Serialize;
 use std::{
     path::PathBuf,
@@ -125,7 +126,13 @@ fn conclude(
         },
     );
     match &confirm {
-        Some(prompt) => speak(app, format!("Please confirm. {}", prompt.summary)),
+        Some(prompt) => speak(
+            app,
+            format!(
+                "Please confirm. {}",
+                prompt.summary.split("\n\n").next().unwrap_or_default()
+            ),
+        ),
         // Only the summary of a long answer is read aloud.
         None => speak(
             app,
@@ -172,6 +179,19 @@ pub fn ask_image(app: &AppHandle, question: &str, jpeg: &str) -> Result<(), Stri
     let status = app.state::<Recorder>().publish(outcome);
     let _ = app.emit("vox://listening", status);
     Ok(())
+}
+
+/// Adds something that happened after a click to the transcript.
+pub(crate) fn announce(app: &AppHandle, heard: &str, reply: &str) {
+    // A failed emit only means the window is closing.
+    let _ = app.emit(
+        "vox://reply",
+        Reply {
+            heard: heard.to_string(),
+            reply: reply.to_string(),
+            millis: 0,
+        },
+    );
 }
 
 /// A command typed into the window.
@@ -371,6 +391,28 @@ fn understand(
     }
     if let Some(request) = intent::parse_file(text) {
         return Ok(Understood::File(request));
+    }
+    match intent::parse_code(text) {
+        Some(CodeRequest::Run) => {
+            let code = ai::code::last()
+                .ok_or("I have not written a program yet. Ask me to write one first.")?;
+            return Ok(Understood::Do(Action::RunCode(code)));
+        }
+        Some(CodeRequest::Write(request)) => {
+            let mut sent_online = false;
+            let written = tauri::async_runtime::block_on(ai::code::write(
+                ai_setup,
+                &request,
+                &mut sent_online,
+            ));
+            *source = if sent_online {
+                "Sent online"
+            } else {
+                "Local AI"
+            };
+            return written.map(Understood::Say);
+        }
+        None => {}
     }
     if let Some(query) = intent::parse_lookup(text) {
         *source = "Sent online";

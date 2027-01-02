@@ -127,3 +127,10 @@ may review it. If Gemini cannot be reached, the local model is used.
 
 Press **Vision**, choose a picture, type a question and press Send. It needs Hybrid or Online
 mode. The picture is shrunk on your computer, sent to the chosen provider and not kept.
+
+## Writing and running code
+
+Say "write a Python program that …", read it, then say "run it". A Confirm box shows the whole
+program first. It runs in a bubblewrap sandbox with no network, none of your files, 512 MB of
+memory and a 10 second limit. Linux only, Python only. A sandbox lowers risk but is not a
+guarantee, so read code before you run it.

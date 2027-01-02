@@ -3,6 +3,7 @@
 //! A model cannot run anything. It only picks one entry from a fixed list, which is turned
 //! into the same typed request as a spoken command and checked by the permission gate.
 pub mod chat;
+pub mod code;
 pub mod explain;
 pub mod online;
 pub mod search;

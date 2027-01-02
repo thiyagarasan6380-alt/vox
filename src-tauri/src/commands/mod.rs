@@ -3,7 +3,7 @@ use crate::database::{Entry, Note};
 use crate::monitor::{self, Stats};
 use crate::{
     assistant,
-    audio::{self, Microphone, Recorder, Status},
+    audio::{self, Microphone, Outcome, Recorder, Status},
     automation,
     config::{Settings, WhisperModel},
     database::Database,
@@ -179,16 +179,36 @@ pub async fn confirm_action(
     gate: State<'_, Gate>,
     id: u64,
 ) -> Result<String, String> {
-    let result = gate
-        .confirm(id)
-        .and_then(|approved| match approved.action() {
-            Action::ClearData => clear_data(&app, &state).map(|_| "All data cleared.".to_string()),
-            Action::ClearHistory => lock(&state.db)
-                .inspect(|_| crate::ai::chat::forget())
-                .and_then(|db| db.clear_history().map_err(storage))
-                .map(|()| "History deleted.".to_string()),
-            _ => automation::run(approved),
+    let approved = gate.confirm(id);
+    // A program takes a while, so it runs off the interface's thread.
+    if matches!(&approved, Ok(a) if matches!(a.action(), Action::RunCode(_))) {
+        close_question(&app, id, "Running the program…");
+        let approved = approved?;
+        let result = tauri::async_runtime::spawn_blocking(move || automation::run(approved))
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|r| r);
+        let message = result.clone().unwrap_or_else(|e| e);
+        let status = app.state::<Recorder>().publish(Outcome {
+            message: message.clone(),
+            transcript: None,
+            confirm: None,
         });
+        let _ = app.emit("vox://listening", status);
+        crate::assistant::record(&app, |db| db.answer_history(&message));
+        crate::assistant::announce(&app, "Run the program (confirmed)", &message);
+        let summary = message.split("\n\n").next().unwrap_or_default();
+        crate::assistant::speak(&app, summary.to_string());
+        return result;
+    }
+    let result = approved.and_then(|approved| match approved.action() {
+        Action::ClearData => clear_data(&app, &state).map(|_| "All data cleared.".to_string()),
+        Action::ClearHistory => lock(&state.db)
+            .inspect(|_| crate::ai::chat::forget())
+            .and_then(|db| db.clear_history().map_err(storage))
+            .map(|()| "History deleted.".to_string()),
+        _ => automation::run(approved),
+    });
     let message = result.clone().unwrap_or_else(|e| e);
     close_question(&app, id, &message);
     crate::assistant::record(&app, |db| db.answer_history(&message));

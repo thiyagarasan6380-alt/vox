@@ -24,6 +24,7 @@ const MAX_CHARS: usize = 600;
 static MEMORY: Mutex<VecDeque<(String, String)>> = Mutex::new(VecDeque::new());
 
 pub fn forget() {
+    super::code::forget();
     if let Ok(mut memory) = MEMORY.lock() {
         memory.clear();
     }

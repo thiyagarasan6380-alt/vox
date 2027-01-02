@@ -1,6 +1,6 @@
 import type { CoreState, Line } from "../../hooks/useAssistant";
 import type { ListeningStatus } from "../../services/backend";
-import { compact } from "../../services/text";
+import Rich from "./Rich";
 
 const TASK: Record<CoreState, string> = {
   standby: "Awaiting your word",
@@ -17,9 +17,9 @@ export default function StatusPanel({ state, status, log }: { state: CoreState; 
       <p className="flex justify-between"><span className="text-white/45">State</span><span className="font-hud text-xs tracking-widest text-neo uppercase">{state}</span></p>
       <p className="flex justify-between"><span className="text-white/45">Task</span><span>{TASK[state]}</span></p>
       <p className="text-white/45">Latest activity</p>
-      <p role="status" className="min-h-0 flex-1 select-text overflow-y-auto whitespace-pre-line break-words">
-        {latest ? compact(latest) : "Nothing yet. Ask me to do something, Sir."}
-      </p>
+      <div role="status" className="min-h-0 flex-1 overflow-y-auto">
+        <Rich text={latest || "Nothing yet. Ask me to do something, Sir."} />
+      </div>
     </section>
   );
 }

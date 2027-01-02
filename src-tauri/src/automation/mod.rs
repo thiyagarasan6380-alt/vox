@@ -1,5 +1,6 @@
 //! The tools. `run` accepts only an `Approved`, so nothing gets here without passing the gate.
 pub mod files;
+mod sandbox;
 
 use crate::{
     platform,
@@ -99,6 +100,7 @@ pub fn run(approved: Approved) -> Result<String, String> {
             })?;
             Ok(format!("Moved {} to the Trash.", path.display()))
         }
+        Action::RunCode(code) => sandbox::run(code),
         _ => Err("Neo cannot do that yet.".into()),
     }
 }

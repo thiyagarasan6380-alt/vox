@@ -30,7 +30,8 @@ body { margin: 0; background: #050505; color: #ece6e4; user-select: none; font-f
   background-image: linear-gradient(rgb(255 75 53 / 0.045) 1px, transparent 1px), linear-gradient(90deg, rgb(255 75 53 / 0.045) 1px, transparent 1px);
   background-size: 44px 44px;
 }
-::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+dialog.card { overflow: visible; }
 ::-webkit-scrollbar-thumb { background: rgb(255 75 53 / 0.25); }
 select:not([multiple]) {
   appearance: none;

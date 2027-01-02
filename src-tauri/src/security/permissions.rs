@@ -20,17 +20,24 @@ const RUNNABLE: [&str; 11] = [
 pub enum Action {
     OpenApp(String),
     OpenUrl(String),
-    ChangeVolume { up: bool },
+    ChangeVolume {
+        up: bool,
+    },
     Mute(bool),
     TakeScreenshot,
     LockScreen,
     CreateFolder(PathBuf),
     OpenFile(PathBuf),
-    Move { from: PathBuf, to: PathBuf },
+    Move {
+        from: PathBuf,
+        to: PathBuf,
+    },
     Delete(PathBuf),
     Shutdown,
     ClearData,
     ClearHistory,
+    /// A Python program, run only in the sandbox and only after the user read it.
+    RunCode(String),
 }
 
 /// Proof that an action passed the gate. The field is private on purpose.
@@ -142,6 +149,11 @@ fn confirmation(action: &Action) -> Option<String> {
         Action::Shutdown => "Shut down this computer?".into(),
         Action::ClearData => "Delete all Neo settings, history, speech models and API keys?".into(),
         Action::ClearHistory => "Delete the whole command history?".into(),
+        // The text after the first blank line is shown as code and not read aloud.
+        Action::RunCode(code) => format!(
+            "Run this program? It gets no internet and none of your files, for at most 10 \
+             seconds.\n\n{code}"
+        ),
         _ => return None,
     })
 }
@@ -175,6 +187,22 @@ fn validate(action: &Action, folders: &[PathBuf]) -> Result<(), String> {
         | Action::Shutdown
         | Action::ClearData
         | Action::ClearHistory => Ok(()),
+        Action::RunCode(code) => program(code),
+    }
+}
+
+/// Short enough to read, with no invisible characters that could disguise what it does.
+pub(crate) fn program(code: &str) -> Result<(), String> {
+    let hidden = |c: char| {
+        (c.is_control() && c != '\n' && c != '\t')
+            || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+    };
+    if code.trim().is_empty() || code.len() > 6000 {
+        Err("That program is empty or too long to review.".into())
+    } else if code.chars().any(hidden) {
+        Err("That program contains hidden characters, so Neo will not run it.".into())
+    } else {
+        Ok(())
     }
 }
 
@@ -349,6 +377,18 @@ mod tests {
             "https://a.test/ --flag",
         ] {
             assert!(refused(&tree, Action::OpenUrl(bad.into())), "{bad}");
+        }
+    }
+
+    #[test]
+    fn code_always_needs_a_click_and_hides_nothing() {
+        let gate = Gate::default();
+        let ask = gate
+            .request(Action::RunCode("print(1)".into()), &[])
+            .unwrap();
+        assert!(matches!(ask, Decision::Ask { summary, .. } if summary.ends_with("\n\nprint(1)")));
+        for bad in ["", "print(1) # \u{202e}", "a\u{7}"] {
+            assert!(gate.request(Action::RunCode(bad.into()), &[]).is_err());
         }
     }
 
