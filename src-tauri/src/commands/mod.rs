@@ -234,6 +234,7 @@ fn close_question(app: &AppHandle, id: u64, message: &str) {
 }
 
 fn clear_data(app: &AppHandle, state: &AppState) -> Result<ShortcutStatus, String> {
+    assistant::handsfree::stop(app);
     app.state::<Recorder>().stop();
     app.state::<Recorder>().forget();
     crate::ai::chat::forget();
@@ -336,4 +337,15 @@ pub async fn ask_image(app: AppHandle, question: String, jpeg: String) -> Result
     tauri::async_runtime::spawn_blocking(move || assistant::ask_image(&app, &question, &jpeg))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Continuous listening. Only the user's click in the window switches it on.
+#[tauri::command]
+pub async fn set_hands_free(app: AppHandle, on: bool) -> Result<(), String> {
+    if on {
+        assistant::handsfree::start(&app)
+    } else {
+        assistant::handsfree::stop(&app);
+        Ok(())
+    }
 }

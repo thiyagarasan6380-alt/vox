@@ -15,7 +15,7 @@ import SettingsPage from "./pages/Settings";
 import { backend, Settings } from "./services/backend";
 
 export default function App() {
-  const { status, level, state, log, millis, loadHistory } = useAssistant();
+  const { status, level, state, log, millis, loadHistory, handsFree } = useAssistant();
   const [settings, setSettings] = useState<Settings>();
   const [drawer, setDrawer] = useState<"memory" | "settings">();
   const [error, setError] = useState("");
@@ -72,6 +72,7 @@ export default function App() {
       </main>
       <ControlBar
         listening={status.listening}
+        handsFree={handsFree}
         busy={state === "thinking"}
         seer={!settings || settings.aiMode === "local" ? "" : settings.onlineProvider === "openai" ? "OpenAI" : "Google Gemini"}
         pilot={settings?.automationEnabled ?? true}

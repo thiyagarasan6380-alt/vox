@@ -19,6 +19,39 @@ use std::{
 const TARGET_RATE: u32 = 16_000;
 const MAX_LENGTH: Duration = Duration::from_secs(30);
 
+/// Decides when someone has finished a sentence, from a loudness reading every 100 ms.
+#[derive(Default)]
+struct Endpoint {
+    readings: u32,
+    spoken: u32,
+    quiet: u32,
+    /// The background noise of the room.
+    floor: Option<f32>,
+}
+
+impl Endpoint {
+    fn finished(&mut self, level: f32) -> bool {
+        self.readings += 1;
+        let floor = self.floor.map_or(level.min(0.1), |f| f.min(level));
+        self.floor = Some(floor);
+        if level > (floor * 3.0).max(0.08) {
+            self.spoken += 1;
+            self.quiet = 0;
+        } else {
+            self.quiet += 1;
+        }
+        // A second and a bit of quiet ends a sentence; a single click is not one.
+        if self.quiet >= 12 && self.spoken >= 3 {
+            return true;
+        }
+        if self.quiet >= 12 {
+            self.spoken = 0;
+        }
+        // Give up on silence after 8 seconds, and on endless noise after 15.
+        (self.spoken == 0 && self.readings >= 80) || self.readings >= 150 && self.spoken > 0
+    }
+}
+
 #[derive(Serialize)]
 pub struct Microphone {
     pub id: String,
@@ -103,6 +136,26 @@ impl Recorder {
         finish: impl FnOnce(Vec<f32>) -> Outcome + Send + 'static,
         notify: impl Fn(Event) + Send + 'static,
     ) {
+        self.begin(device_id, false, finish, notify);
+    }
+
+    /// Like `start`, but ends by itself once the speaker falls quiet.
+    pub fn start_until_quiet(
+        &self,
+        device_id: Option<String>,
+        finish: impl FnOnce(Vec<f32>) -> Outcome + Send + 'static,
+        notify: impl Fn(Event) + Send + 'static,
+    ) {
+        self.begin(device_id, true, finish, notify);
+    }
+
+    fn begin(
+        &self,
+        device_id: Option<String>,
+        until_quiet: bool,
+        finish: impl FnOnce(Vec<f32>) -> Outcome + Send + 'static,
+        notify: impl Fn(Event) + Send + 'static,
+    ) {
         let (tx, rx) = mpsc::channel();
         {
             let mut inner = lock(&self.0);
@@ -117,7 +170,7 @@ impl Recorder {
                 lock(&shared).status = status.clone();
                 notify(Event::Status(status));
             };
-            let result = record(device_id.as_deref(), &rx, &notify, set_status);
+            let result = record(device_id.as_deref(), until_quiet, &rx, &notify, set_status);
             let outcome = match result {
                 Ok(samples) if is_silent(&samples) => {
                     Outcome::message("No sound was heard. Check that the microphone is not muted.")
@@ -240,6 +293,7 @@ where
 /// Records until stopped or the time limit, then returns 16 kHz mono audio.
 fn record(
     device_id: Option<&str>,
+    until_quiet: bool,
     stop: &Receiver<()>,
     notify: &impl Fn(Event),
     set_status: impl Fn(Status),
@@ -275,6 +329,7 @@ fn record(
 
     let started = Instant::now();
     let mut heard = 0;
+    let mut endpoint = Endpoint::default();
     while started.elapsed() < MAX_LENGTH {
         match stop.recv_timeout(Duration::from_millis(100)) {
             Err(RecvTimeoutError::Timeout) => {}
@@ -290,6 +345,9 @@ fn record(
             level
         };
         notify(Event::Level(level));
+        if until_quiet && endpoint.finished(level) {
+            break;
+        }
     }
     drop(stream); // Releases the microphone.
     let samples = std::mem::take(&mut *lock(&buffer));
@@ -348,6 +406,24 @@ mod tests {
             assert!(out.iter().all(|s| (s - 0.5).abs() < 1e-6));
         }
         assert!(resample(&[], 48_000, TARGET_RATE).is_empty());
+    }
+
+    #[test]
+    fn notices_the_end_of_a_sentence() {
+        let ends_at = |levels: &[(f32, u32)]| {
+            let mut endpoint = Endpoint::default();
+            levels
+                .iter()
+                .flat_map(|&(level, n)| std::iter::repeat_n(level, n as usize))
+                .position(|level| endpoint.finished(level))
+        };
+        // Quiet, a sentence, then quiet again.
+        assert_eq!(ends_at(&[(0.01, 10), (0.6, 15), (0.01, 30)]), Some(36));
+        // Nothing said: give up after 8 seconds. A click does not count.
+        assert_eq!(ends_at(&[(0.01, 100)]), Some(79));
+        assert_eq!(ends_at(&[(0.01, 5), (0.9, 1), (0.01, 100)]), Some(79));
+        // Speech that never pauses is cut off.
+        assert_eq!(ends_at(&[(0.01, 5), (0.6, 300)]), Some(149));
     }
 
     #[test]

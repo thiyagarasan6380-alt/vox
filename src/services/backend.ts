@@ -94,6 +94,7 @@ export const backend = {
   localAiStatus: () => invoke<string>("local_ai_status"),
   onlineAiStatus: () => invoke<string>("online_ai_status"),
   askImage: (question: string, jpeg: string) => invoke<void>("ask_image", { question, jpeg }),
+  setHandsFree: (on: boolean) => invoke<void>("set_hands_free", { on }),
   runText: (text: string) => invoke<void>("run_text", { text }),
   listNotes: () => invoke<Note[]>("list_notes"),
   deleteNote: (id: number) => invoke<void>("delete_note", { id }),

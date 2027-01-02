@@ -22,6 +22,7 @@ export function useAssistant() {
   const [level, setLevel] = useState(0);
   const [thinking, setThinking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [handsFree, setHandsFree] = useState(false);
   const [log, setLog] = useState<Line[]>([]);
   const [millis, setMillis] = useState<number>();
 
@@ -50,6 +51,7 @@ export function useAssistant() {
       }),
       listen<number>("vox://level", (e) => setLevel(e.payload)),
       listen<boolean>("vox://thinking", (e) => setThinking(e.payload)),
+      listen<boolean>("vox://handsfree", (e) => setHandsFree(e.payload)),
       listen<boolean>("vox://speaking", (e) => setSpeaking(e.payload)),
       listen<{ heard: string; reply: string; millis: number }>("vox://reply", (e) => {
         count += 1;
@@ -64,5 +66,5 @@ export function useAssistant() {
   }, [loadHistory]);
 
   const state: CoreState = status.listening ? "listening" : thinking ? "thinking" : speaking ? "speaking" : "standby";
-  return { status, level, state, log, millis, loadHistory };
+  return { status, level, state, log, millis, loadHistory, handsFree };
 }

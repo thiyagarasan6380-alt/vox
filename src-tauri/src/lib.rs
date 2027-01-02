@@ -49,6 +49,7 @@ pub fn run() {
                 .is_ok();
             app.manage(assistant::Background(has_tray));
             app.manage(audio::Recorder::default());
+            app.manage(assistant::handsfree::HandsFree::default());
             app.manage(security::permissions::Gate::default());
             app.manage(speech::model::ModelStore::new(dir.join("models")));
             let home = app.path().home_dir()?;
@@ -71,6 +72,7 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 // Never keep recording behind a closed window.
+                assistant::handsfree::stop(window.app_handle());
                 window.state::<audio::Recorder>().stop();
                 if window.state::<assistant::Background>().0 && window.hide().is_ok() {
                     api.prevent_close();
@@ -106,6 +108,7 @@ pub fn run() {
             commands::delete_note,
             commands::run_text,
             commands::ask_image,
+            commands::set_hands_free,
         ])
         .run(tauri::generate_context!())
         .expect("Neo could not start");

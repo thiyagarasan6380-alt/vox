@@ -109,7 +109,7 @@ Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppIma
 
 Neo's main screen shows the transcript, the animated neural core, live system readings and the
 assistant status. Type in the command bar or use the microphone. **Pilot** off means Neo will not
-act on the computer. Hands-free mode and the camera are not built yet.
+act on the computer. The camera is not built yet.
 
 ## Web look-up
 
@@ -134,3 +134,11 @@ Say "write a Python program that …", read it, then say "run it". A Confirm box
 program first. It runs in a bubblewrap sandbox with no network, none of your files, 512 MB of
 memory and a 10 second limit. Linux only, Python only. A sandbox lowers risk but is not a
 guarantee, so read code before you run it.
+
+## Hands-free
+
+Press **Hands-free**, then start each sentence with "Neo". It stops listening while it answers,
+and switches off when you press the button again, say "Neo, stop listening", close the window,
+or after five minutes without being addressed. It is always off when the app starts. Names are
+picked out on your computer; with Gemini hearing on, only sentences meant for Neo are sent.
+Risky actions still need your click.

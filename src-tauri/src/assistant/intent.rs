@@ -114,10 +114,10 @@ pub fn parse_code(text: &str) -> Option<CodeRequest> {
         | ["run" | "execute", "the" | "that" | "this", "code" | "program" | "script"] => {
             Some(CodeRequest::Run)
         }
-        ["write" | "create" | "generate" | "make", rest @ ..]
+        ["write" | "create" | "generate" | "make" | "give" | "show", rest @ ..]
             if rest
                 .iter()
-                .take(5)
+                .take(6)
                 .any(|w| ["code", "program", "script", "function", "python"].contains(w)) =>
         {
             Some(CodeRequest::Write(text.trim().to_string()))
@@ -492,6 +492,9 @@ mod tests {
         assert_eq!(parse_code("execute the script"), Some(CodeRequest::Run));
         let write = "Write a Python program that lists primes";
         assert_eq!(parse_code(write), Some(CodeRequest::Write(write.into())));
+        let java = "give the java code to print hello world";
+        assert_eq!(parse_code(java), Some(CodeRequest::Write(java.into())));
+        assert_eq!(parse_code("show me my files"), None);
         assert_eq!(parse_code("create a folder called reports"), None);
         assert_eq!(parse_code("run firefox"), None);
     }

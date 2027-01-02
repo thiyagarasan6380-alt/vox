@@ -11,14 +11,21 @@ use crate::{
     security::permissions::{Action, Decision, Gate, Prompt},
     speech::{cloud, engine, model::ModelStore, tts::Speaker},
 };
+pub mod handsfree;
 pub mod intent;
+
+/// How many replies are being read aloud right now.
+static SPEAKING: AtomicUsize = AtomicUsize::new(0);
 use intent::NoteRequest;
 
 use intent::CodeRequest;
 use serde::Serialize;
 use std::{
     path::PathBuf,
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Mutex,
+    },
     time::{Duration, Instant},
 };
 use tauri::{
@@ -43,7 +50,10 @@ pub fn show(app: &AppHandle) {
 
 /// The shortcut and `vox --activate`: the first press listens, the next one stops.
 pub fn activate(app: &AppHandle) {
-    if app.state::<Recorder>().is_listening() {
+    if app.state::<handsfree::HandsFree>().is_on() {
+        // The shortcut also switches hands-free off.
+        handsfree::stop(app);
+    } else if app.state::<Recorder>().is_listening() {
         app.state::<Recorder>().stop();
     } else {
         show(app);
@@ -201,7 +211,7 @@ pub fn run_text(app: &AppHandle, text: &str) -> Result<(), String> {
         return Ok(());
     }
     if app.state::<Recorder>().is_listening() {
-        return Err("Stop listening before typing a command.".into());
+        return Err("Turn off hands-free or stop listening before typing a command.".into());
     }
     app.state::<Speaker>().stop();
     let outcome = respond(app, &settings_of(app), text, Instant::now(), false);
@@ -279,6 +289,8 @@ pub fn speak(app: &AppHandle, text: String) {
         .is_some_and(|s| s.voice_replies);
     if enabled {
         let app = app.clone();
+        // Counted before the thread starts, so hands-free never records over it.
+        SPEAKING.fetch_add(1, Ordering::SeqCst);
         std::thread::spawn(move || {
             // These only drive the animation.
             let _ = app.emit("vox://speaking", true);
@@ -286,6 +298,7 @@ pub fn speak(app: &AppHandle, text: String) {
                 eprintln!("speech: {e}");
             }
             let _ = app.emit("vox://speaking", false);
+            SPEAKING.fetch_sub(1, Ordering::SeqCst);
         });
     }
 }

@@ -211,6 +211,7 @@ fn has_cue(action: &str, spoken: &str) -> bool {
     let cues: &[&str] = match action {
         "volume_up" | "volume_down" | "mute" | "unmute" => SOUND,
         "lock_screen" => &["lock"],
+        "create_folder" => &["folder", "directory"],
         "screenshot" => &["screenshot", "screen", "capture", "snapshot", "picture"],
         "open_browser" => &["browser", "browse", "internet", "web", "online", "google"],
         "system_status" => &[
