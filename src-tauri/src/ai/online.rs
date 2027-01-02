@@ -59,6 +59,49 @@ pub(super) async fn chat(
     send(provider, base(provider), &key, model, request).await
 }
 
+/// Answers a question about one JPEG picture, given as base64.
+pub(super) async fn look(
+    provider: Provider,
+    model: &str,
+    system: &str,
+    question: &str,
+    jpeg: &str,
+    sent: &mut bool,
+) -> Result<String, String> {
+    let key = key_for(provider)?;
+    let request = vision_request(provider, model, system, question, jpeg);
+    *sent = true;
+    send(provider, base(provider), &key, model, request).await
+}
+
+fn vision_request(
+    provider: Provider,
+    model: &str,
+    system: &str,
+    question: &str,
+    jpeg: &str,
+) -> (String, Value) {
+    let (path, mut body) = request(provider, model, system, &[], question, None);
+    // Add the picture beside the words of the only user turn.
+    match provider {
+        Provider::Gemini => {
+            body["contents"][0]["parts"] = json!([
+                { "text": question },
+                { "inline_data": { "mime_type": "image/jpeg", "data": jpeg } }
+            ]);
+        }
+        Provider::OpenAi => {
+            body["messages"][1]["content"] = json!([
+                { "type": "text", "text": question },
+                { "type": "image_url",
+                  "image_url": { "url": format!("data:image/jpeg;base64,{jpeg}") } }
+            ]);
+        }
+        Provider::Tavily => {}
+    }
+    (path, body)
+}
+
 /// `shape` asks for JSON of that form; without it the answer is ordinary text.
 fn request(
     provider: Provider,
@@ -138,7 +181,7 @@ async fn send(
     let client = reqwest::Client::builder()
         // A redirect must never carry the key or the words somewhere else.
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(45))
         .build()
         .map_err(|e| e.to_string())?;
     let builder = client
@@ -176,4 +219,23 @@ async fn send(
         });
     }
     content(provider, &reply).ok_or_else(|| format!("{who} sent an answer Neo could not read."))
+}
+
+#[cfg(test)]
+mod vision_tests {
+    use super::*;
+
+    #[test]
+    fn puts_the_picture_beside_the_question() {
+        let (_, gemini) = vision_request(Provider::Gemini, "m", "s", "what is it", "/9j/x");
+        assert_eq!(
+            gemini["contents"][0]["parts"][1]["inline_data"]["data"],
+            "/9j/x"
+        );
+        let (_, openai) = vision_request(Provider::OpenAi, "m", "s", "what is it", "/9j/x");
+        assert_eq!(
+            openai["messages"][1]["content"][1]["image_url"]["url"],
+            "data:image/jpeg;base64,/9j/x"
+        );
+    }
 }

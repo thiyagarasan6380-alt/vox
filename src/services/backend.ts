@@ -93,6 +93,7 @@ export const backend = {
   speechModelStatus: (model: SpeechModel) => invoke<ModelStatus>("speech_model_status", { model }),
   localAiStatus: () => invoke<string>("local_ai_status"),
   onlineAiStatus: () => invoke<string>("online_ai_status"),
+  askImage: (question: string, jpeg: string) => invoke<void>("ask_image", { question, jpeg }),
   runText: (text: string) => invoke<void>("run_text", { text }),
   listNotes: () => invoke<Note[]>("list_notes"),
   deleteNote: (id: number) => invoke<void>("delete_note", { id }),

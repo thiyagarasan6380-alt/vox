@@ -6,6 +6,7 @@ pub mod chat;
 pub mod explain;
 pub mod online;
 pub mod search;
+pub mod vision;
 
 use crate::{
     assistant::intent::{self, FileRequest, SystemPart},

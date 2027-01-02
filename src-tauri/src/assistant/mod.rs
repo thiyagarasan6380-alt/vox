@@ -99,6 +99,19 @@ fn respond(
     if uploaded {
         source = "Sent online";
     }
+    conclude(app, settings, text, result, confirm, source, started)
+}
+
+/// Records, shows and speaks a finished exchange.
+fn conclude(
+    app: &AppHandle,
+    settings: &Settings,
+    text: String,
+    result: String,
+    confirm: Option<Prompt>,
+    source: &str,
+    started: Instant,
+) -> Outcome {
     if settings.save_history {
         record(app, |db| db.add_history(&text, &result, source));
     }
@@ -124,6 +137,41 @@ fn respond(
         transcript: Some(text),
         confirm,
     }
+}
+
+/// A question about a picture the user attached and sent.
+pub fn ask_image(app: &AppHandle, question: &str, jpeg: &str) -> Result<(), String> {
+    if app.state::<Recorder>().is_listening() {
+        return Err("Stop listening before sending a picture.".into());
+    }
+    let question: String = question.trim().chars().take(500).collect();
+    let question = if question.is_empty() {
+        "What is in this picture?".to_string()
+    } else {
+        question
+    };
+    app.state::<Speaker>().stop();
+    let started = Instant::now();
+    let settings = settings_of(app);
+    let _ = app.emit("vox://thinking", true);
+    let mut sent_online = false;
+    let result = tauri::async_runtime::block_on(ai::vision::describe(
+        &ai_setup(&settings),
+        &question,
+        jpeg,
+        &mut sent_online,
+    ))
+    .unwrap_or_else(|message| message);
+    let source = if sent_online {
+        "Sent online"
+    } else {
+        "Built-in"
+    };
+    let heard = format!("{question} [picture]");
+    let outcome = conclude(app, &settings, heard, result, None, source, started);
+    let status = app.state::<Recorder>().publish(outcome);
+    let _ = app.emit("vox://listening", status);
+    Ok(())
 }
 
 /// A command typed into the window.

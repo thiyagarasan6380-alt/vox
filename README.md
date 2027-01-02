@@ -109,7 +109,7 @@ Press **Clear all data** first, then `sudo apt remove vox` (or delete the AppIma
 
 Neo's main screen shows the transcript, the animated neural core, live system readings and the
 assistant status. Type in the command bar or use the microphone. **Pilot** off means Neo will not
-act on the computer. Hands-free mode and image understanding are not built yet.
+act on the computer. Hands-free mode and the camera are not built yet.
 
 ## Web look-up
 
@@ -122,3 +122,8 @@ words leave your computer, in any AI mode. "search for …" still just opens you
 Off by default. In Hybrid or Online mode you can let Gemini turn your speech into text. The
 recording of each command is then sent to Google; on the free plan Google may use it and people
 may review it. If Gemini cannot be reached, the local model is used.
+
+## Vision
+
+Press **Vision**, choose a picture, type a question and press Send. It needs Hybrid or Online
+mode. The picture is shrunk on your computer, sent to the chosen provider and not kept.

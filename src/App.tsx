@@ -73,6 +73,7 @@ export default function App() {
       <ControlBar
         listening={status.listening}
         busy={state === "thinking"}
+        seer={!settings || settings.aiMode === "local" ? "" : settings.onlineProvider === "openai" ? "OpenAI" : "Google Gemini"}
         pilot={settings?.automationEnabled ?? true}
         onPilot={() => change({ automationEnabled: !settings?.automationEnabled })}
         onError={setError}

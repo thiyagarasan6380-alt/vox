@@ -105,6 +105,7 @@ pub fn run() {
             commands::list_notes,
             commands::delete_note,
             commands::run_text,
+            commands::ask_image,
         ])
         .run(tauri::generate_context!())
         .expect("Neo could not start");

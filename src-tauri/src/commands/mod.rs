@@ -309,3 +309,11 @@ pub async fn run_text(app: AppHandle, text: String) -> Result<(), String> {
         .await
         .map_err(|e| e.to_string())?
 }
+
+/// A picture chosen in the window. `jpeg` is base64.
+#[tauri::command]
+pub async fn ask_image(app: AppHandle, question: String, jpeg: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || assistant::ask_image(&app, &question, &jpeg))
+        .await
+        .map_err(|e| e.to_string())?
+}
